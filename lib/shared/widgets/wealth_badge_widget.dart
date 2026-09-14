@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:life_rank/core/constants/wealth_config.dart';
+import 'interactive_rank_emblem.dart';
 
 enum WealthBadgeSize { small, medium, large }
 
@@ -18,46 +18,40 @@ class WealthBadgeWidget extends StatelessWidget {
     this.showLabel = true,
   });
 
+  static const _icons = [
+    Icons.eco_rounded,
+    Icons.bolt_rounded,
+    Icons.account_balance_rounded,
+    Icons.diamond_rounded,
+    Icons.workspace_premium_rounded,
+  ];
+
   @override
   Widget build(BuildContext context) {
     final rank = WealthConfig.getRankFromXp(financialXp);
-
-    final double badgeSize = switch (size) {
-      WealthBadgeSize.small => 52,
-      WealthBadgeSize.medium => 80,
-      WealthBadgeSize.large => 110,
+    final next = WealthConfig.getNextRank(financialXp);
+    final labelSize = switch (size) {
+      WealthBadgeSize.small => 9.0,
+      WealthBadgeSize.medium => 12.0,
+      WealthBadgeSize.large => 15.0,
     };
-    final double emojiSize = switch (size) {
-      WealthBadgeSize.small => 20,
-      WealthBadgeSize.medium => 32,
-      WealthBadgeSize.large => 46,
-    };
-    final double labelSize = switch (size) {
-      WealthBadgeSize.small => 9,
-      WealthBadgeSize.medium => 12,
-      WealthBadgeSize.large => 15,
-    };
-
-    Widget badge = _HexBadge(
-      size: badgeSize,
+    final badge = InteractiveRankEmblem(
+      size: switch (size) {
+        WealthBadgeSize.small => 52,
+        WealthBadgeSize.medium => 80,
+        WealthBadgeSize.large => 110,
+      },
       color: rank.color,
-      glowColor: rank.glowColor,
-      child: Text(rank.emoji, style: TextStyle(fontSize: emojiSize)),
+      icon: _icons[WealthConfig.ranks.indexOf(rank)],
+      name: rank.name,
+      summary: '${rank.subtitle} • $financialXp financial XP',
+      target: next == null
+          ? 'Highest wealth rank reached!'
+          : '${WealthConfig.formatAmount(WealthConfig.getUsdToNextRank(financialXp), CurrencyMode.idr)} to ${next.name}',
+      progress: WealthConfig.getProgressToNextRank(financialXp),
+      animated: animated,
     );
-
-    if (animated) {
-      badge = badge
-          .animate(onPlay: (c) => c.repeat(reverse: true))
-          .shimmer(
-            duration: 2500.ms,
-            color: rank.color.withValues(alpha: 0.4),
-          )
-          .then()
-          .shimmer(duration: 1000.ms, delay: 1500.ms);
-    }
-
     if (!showLabel) return badge;
-
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -91,53 +85,6 @@ class WealthBadgeWidget extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _HexBadge extends StatelessWidget {
-  final double size;
-  final Color color;
-  final Color glowColor;
-  final Widget child;
-
-  const _HexBadge({
-    required this.size,
-    required this.color,
-    required this.glowColor,
-    required this.child,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: RadialGradient(
-          center: Alignment.topLeft,
-          radius: 1.2,
-          colors: [
-            color.withValues(alpha: 0.35),
-            color.withValues(alpha: 0.08),
-          ],
-        ),
-        border: Border.all(color: color, width: 2.5),
-        boxShadow: [
-          BoxShadow(
-            color: glowColor,
-            blurRadius: 24,
-            spreadRadius: 4,
-          ),
-          BoxShadow(
-            color: color.withValues(alpha: 0.15),
-            blurRadius: 8,
-            spreadRadius: 0,
-          ),
-        ],
-      ),
-      child: Center(child: child),
     );
   }
 }

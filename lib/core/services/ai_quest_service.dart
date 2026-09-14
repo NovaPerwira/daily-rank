@@ -108,7 +108,7 @@ Output ONLY a valid JSON array with this exact structure, nothing else:
         'Content-Type': 'application/json',
         'Authorization': 'Bearer $apiKey',
         'HTTP-Referer': 'https://github.com/novap/life_rank', 
-        'X-Title': 'Life Rank',
+        'X-Title': 'kavushion',
       },
       body: jsonEncode({
         'model': model,

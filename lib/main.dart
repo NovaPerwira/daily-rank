@@ -10,6 +10,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'features/auth/providers/auth_provider.dart';
 import 'features/cashflow/providers/boss_battle_provider.dart';
 import 'features/cashflow/providers/gacha_provider.dart';
+import 'features/cashflow/providers/wallet_provider.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -51,13 +52,14 @@ class LifeRankApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => AuthProvider()),
         ChangeNotifierProvider(create: (_) => BossBattleProvider()),
         ChangeNotifierProvider(create: (_) => GachaProvider()),
+        ChangeNotifierProvider(create: (_) => WalletProvider()),
         ChangeNotifierProvider.value(value: CurrencyService.instance),
       ],
       child: Builder(
         builder: (ctx) {
           final router = createRouter(ctx);
           return MaterialApp.router(
-            title: 'Life Rank',
+            title: 'kavushion',
             debugShowCheckedModeBanner: false,
             theme: AppTheme.darkTheme,
             routerConfig: router,

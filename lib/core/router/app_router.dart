@@ -1,3 +1,6 @@
+import '../../features/leaderboard/pages/leaderboard_page.dart';
+import '../../features/leaderboard/pages/privacy_page.dart';
+import '../../features/web3/pages/web3_wallet_page.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -38,17 +41,17 @@ GoRouter createRouter(BuildContext context) {
       return null;
     },
     routes: [
+      GoRoute(path: '/splash', builder: (ctx, state) => const SplashPage()),
+      GoRoute(path: '/login', builder: (ctx, state) => const LoginPage()),
+      GoRoute(path: '/register', builder: (ctx, state) => const RegisterPage()),
       GoRoute(
-        path: '/splash',
-        builder: (ctx, state) => const SplashPage(),
+        path: '/leaderboard',
+        builder: (ctx, state) => const LeaderboardPage(),
       ),
+      GoRoute(path: '/privacy', builder: (ctx, state) => const PrivacyPage()),
       GoRoute(
-        path: '/login',
-        builder: (ctx, state) => const LoginPage(),
-      ),
-      GoRoute(
-        path: '/register',
-        builder: (ctx, state) => const RegisterPage(),
+        path: '/web3-wallet',
+        builder: (ctx, state) => const Web3WalletPage(),
       ),
       // Shell route with bottom nav
       ShellRoute(
@@ -59,34 +62,19 @@ GoRouter createRouter(BuildContext context) {
             path: '/dashboard',
             builder: (ctx, state) => const DashboardPage(),
           ),
-          GoRoute(
-            path: '/quests',
-            builder: (ctx, state) => const QuestsPage(),
-          ),
-          GoRoute(
-            path: '/stats',
-            builder: (ctx, state) => const StatsPage(),
-          ),
+          GoRoute(path: '/quests', builder: (ctx, state) => const QuestsPage()),
+          GoRoute(path: '/stats', builder: (ctx, state) => const StatsPage()),
           GoRoute(
             path: '/financial',
             builder: (ctx, state) => const FinancialPage(),
           ),
-          GoRoute(
-            path: '/career',
-            builder: (ctx, state) => const CareerPage(),
-          ),
-          GoRoute(
-            path: '/habit',
-            builder: (ctx, state) => const HabitPage(),
-          ),
+          GoRoute(path: '/career', builder: (ctx, state) => const CareerPage()),
+          GoRoute(path: '/habit', builder: (ctx, state) => const HabitPage()),
           GoRoute(
             path: '/knowledge',
             builder: (ctx, state) => const KnowledgePage(),
           ),
-          GoRoute(
-            path: '/health',
-            builder: (ctx, state) => const HealthPage(),
-          ),
+          GoRoute(path: '/health', builder: (ctx, state) => const HealthPage()),
           GoRoute(
             path: '/profile',
             builder: (ctx, state) => const ProfilePage(),
@@ -268,7 +256,8 @@ class AppShell extends StatelessWidget {
                     ),
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
-                        color: AppColors.primary.withValues(alpha: 0.4)),
+                      color: AppColors.primary.withValues(alpha: 0.4),
+                    ),
                   ),
                   child: Row(
                     children: [
@@ -301,13 +290,18 @@ class AppShell extends StatelessWidget {
                             Text(
                               'Photo your receipt — items auto-detected',
                               style: TextStyle(
-                                  color: AppColors.textMuted, fontSize: 12),
+                                color: AppColors.textMuted,
+                                fontSize: 12,
+                              ),
                             ),
                           ],
                         ),
                       ),
-                      const Icon(Icons.arrow_forward_ios_rounded,
-                          color: AppColors.primary, size: 14),
+                      const Icon(
+                        Icons.arrow_forward_ios_rounded,
+                        color: AppColors.primary,
+                        size: 14,
+                      ),
                     ],
                   ),
                 ),
@@ -357,13 +351,18 @@ class AppShell extends StatelessWidget {
                             Text(
                               'Type amount, category & notes yourself',
                               style: TextStyle(
-                                  color: AppColors.textMuted, fontSize: 12),
+                                color: AppColors.textMuted,
+                                fontSize: 12,
+                              ),
                             ),
                           ],
                         ),
                       ),
-                      const Icon(Icons.arrow_forward_ios_rounded,
-                          color: AppColors.textMuted, size: 14),
+                      const Icon(
+                        Icons.arrow_forward_ios_rounded,
+                        color: AppColors.textMuted,
+                        size: 14,
+                      ),
                     ],
                   ),
                 ),
@@ -400,7 +399,9 @@ class _NavItem extends StatelessWidget {
         duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
         decoration: BoxDecoration(
-          color: isActive ? AppColors.primary.withValues(alpha: 0.1) : Colors.transparent,
+          color: isActive
+              ? AppColors.primary.withValues(alpha: 0.1)
+              : Colors.transparent,
           borderRadius: BorderRadius.circular(12),
         ),
         child: Column(

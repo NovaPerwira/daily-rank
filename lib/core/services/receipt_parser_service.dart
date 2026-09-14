@@ -133,7 +133,7 @@ Rules:
         'Content-Type': 'application/json',
         'Authorization': 'Bearer $apiKey',
         'HTTP-Referer': 'https://github.com/novap/life_rank', // Required by OpenRouter
-        'X-Title': 'Life Rank', // Optional by OpenRouter
+        'X-Title': 'kavushion', // Optional by OpenRouter
       },
       body: jsonEncode({
         'model': model,

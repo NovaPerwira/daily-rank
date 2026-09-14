@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import 'package:life_rank/core/constants/app_colors.dart';
@@ -6,6 +7,8 @@ import 'package:life_rank/core/models/category_models.dart';
 import 'package:life_rank/core/models/receipt_item_model.dart';
 import 'package:life_rank/core/services/user_stats_service.dart';
 import 'package:life_rank/features/auth/providers/auth_provider.dart';
+import 'package:life_rank/features/cashflow/providers/wallet_provider.dart';
+import 'package:life_rank/features/cashflow/widgets/manage_wallets_sheet.dart';
 
 import '../widgets/add_transaction_bottom_sheet.dart';
 import 'package:life_rank/shared/widgets/respect_modal.dart';
@@ -29,6 +32,10 @@ class _CashflowPageState extends State<CashflowPage> {
   void initState() {
     super.initState();
     _loadTransactions();
+    // Load wallet data
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<WalletProvider>().load();
+    });
   }
 
   Future<void> _loadTransactions() async {
@@ -205,6 +212,10 @@ class _CashflowPageState extends State<CashflowPage> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 20, 16, 100),
                 children: [
+                  // ── Wallet Pockets ───────────────────────────────────────
+                  _buildWalletSection(),
+                  const SizedBox(height: 16),
+
                   // ── Month Filter ─────────────────────────────────────────
                   _buildMonthFilter(),
                   const SizedBox(height: 16),
@@ -268,6 +279,161 @@ class _CashflowPageState extends State<CashflowPage> {
           style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
         ),
       ),
+    );
+  }
+
+  // ── Wallet Section ─────────────────────────────────────────────────────────
+
+  Widget _buildWalletSection() {
+    return Consumer<WalletProvider>(
+      builder: (context, walletProvider, _) {
+        final pockets = walletProvider.pockets;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Text(
+                  'KANTONG UANG',
+                  style: TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 2.0,
+                  ),
+                ),
+                const Spacer(),
+                GestureDetector(
+                  onTap: () => _showManageWallets(),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.tune_rounded, color: AppColors.primary, size: 12),
+                        SizedBox(width: 4),
+                        Text(
+                          'Kelola',
+                          style: TextStyle(
+                            color: AppColors.primary,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            SizedBox(
+              height: 90,
+              child: pockets.isEmpty
+                  ? _buildAddWalletCTA()
+                  : ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: pockets.length + 1,
+                      separatorBuilder: (_, _) => const SizedBox(width: 10),
+                      itemBuilder: (ctx, i) {
+                        if (i == pockets.length) {
+                          return _buildAddWalletCard();
+                        }
+                        final pocket = pockets[i];
+                        final balance = walletProvider.getPocketBalance(
+                            pocket.id, _transactions);
+                        return _WalletPocketCard(
+                          pocket: pocket,
+                          balance: balance,
+                          formatter: _formatter,
+                        );
+                      },
+                    ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildAddWalletCTA() {
+    return GestureDetector(
+      onTap: _showManageWallets,
+      child: Container(
+        width: double.infinity,
+        decoration: BoxDecoration(
+          color: AppColors.card,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: AppColors.primary.withValues(alpha: 0.3),
+            style: BorderStyle.solid,
+          ),
+        ),
+        child: const Center(
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.add_circle_outline_rounded,
+                  color: AppColors.primary, size: 18),
+              SizedBox(width: 8),
+              Text(
+                'Tambah Kantong Uang',
+                style: TextStyle(
+                  color: AppColors.primary,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAddWalletCard() {
+    return GestureDetector(
+      onTap: _showManageWallets,
+      child: Container(
+        width: 70,
+        decoration: BoxDecoration(
+          color: AppColors.card,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: AppColors.primary.withValues(alpha: 0.3),
+          ),
+        ),
+        child: const Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.add_rounded, color: AppColors.primary, size: 22),
+            SizedBox(height: 4),
+            Text(
+              'Tambah',
+              style: TextStyle(
+                color: AppColors.primary,
+                fontSize: 9,
+                fontWeight: FontWeight.w700,
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showManageWallets() {
+    HapticFeedback.lightImpact();
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => const ManageWalletsSheet(),
     );
   }
 
@@ -1001,5 +1167,105 @@ class _ActionButton extends StatelessWidget {
         child: Icon(icon, color: color, size: 15),
       ),
     );
+  }
+}
+
+// ── Wallet Pocket Card ────────────────────────────────────────────────────────
+
+class _WalletPocketCard extends StatelessWidget {
+  final dynamic pocket; // WalletPocket
+  final double balance;
+  final NumberFormat formatter;
+
+  const _WalletPocketCard({
+    required this.pocket,
+    required this.balance,
+    required this.formatter,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isPositive = balance >= 0;
+    final balanceColor = isPositive ? pocket.color as Color : AppColors.danger;
+
+    return Container(
+      width: 110,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            (pocket.color as Color).withValues(alpha: 0.18),
+            (pocket.color as Color).withValues(alpha: 0.06),
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: (pocket.color as Color).withValues(alpha: 0.35),
+          width: 1,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          // Emoji + Name
+          Row(
+            children: [
+              Text(pocket.emoji as String,
+                  style: const TextStyle(fontSize: 16)),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  pocket.name as String,
+                  style: const TextStyle(
+                    color: AppColors.textPrimary,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+          // Balance
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                isPositive
+                    ? 'Rp ${_shortFormat(balance)}'
+                    : '-Rp ${_shortFormat(balance.abs())}',
+                style: TextStyle(
+                  color: balanceColor,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                ),
+                overflow: TextOverflow.ellipsis,
+              ),
+              Text(
+                'saldo',
+                style: const TextStyle(
+                  color: AppColors.textMuted,
+                  fontSize: 9,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _shortFormat(double value) {
+    if (value >= 1000000000) {
+      return '${(value / 1000000000).toStringAsFixed(1)}M';
+    } else if (value >= 1000000) {
+      return '${(value / 1000000).toStringAsFixed(1)}jt';
+    } else if (value >= 1000) {
+      return '${(value / 1000).toStringAsFixed(0)}rb';
+    }
+    return formatter.format(value.round());
   }
 }

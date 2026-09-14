@@ -1,10 +1,10 @@
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:life_rank/core/constants/rank_config.dart';
+import 'interactive_rank_emblem.dart';
 
 enum RankBadgeSize { small, medium, large }
 
-class RankBadgeWidget extends StatefulWidget {
+class RankBadgeWidget extends StatelessWidget {
   final int xp;
   final RankBadgeSize size;
   final bool showLabel;
@@ -18,90 +18,52 @@ class RankBadgeWidget extends StatefulWidget {
     this.animated = false,
   });
 
-  @override
-  State<RankBadgeWidget> createState() => _RankBadgeWidgetState();
-}
-
-class _RankBadgeWidgetState extends State<RankBadgeWidget>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _glowCtrl;
-
-  @override
-  void initState() {
-    super.initState();
-    _glowCtrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 2200),
-    )..repeat(reverse: true);
-  }
-
-  @override
-  void dispose() {
-    _glowCtrl.dispose();
-    super.dispose();
-  }
+  static const _icons = [
+    Icons.gps_fixed_rounded,
+    Icons.shield_rounded,
+    Icons.military_tech_rounded,
+    Icons.auto_awesome_rounded,
+    Icons.local_fire_department_rounded,
+    Icons.star_rounded,
+    Icons.diamond_rounded,
+    Icons.workspace_premium_rounded,
+  ];
 
   @override
   Widget build(BuildContext context) {
-    final rankInfo = RankConfig.getRankInfo(widget.xp);
-
-    final double badgeSize = switch (widget.size) {
-      RankBadgeSize.small => 48,
-      RankBadgeSize.medium => 72,
-      RankBadgeSize.large => 100,
-    };
-
-    final double fontSize = switch (widget.size) {
-      RankBadgeSize.small => 18,
-      RankBadgeSize.medium => 28,
-      RankBadgeSize.large => 40,
-    };
-
-    final double labelSize = switch (widget.size) {
-      RankBadgeSize.small => 9,
-      RankBadgeSize.medium => 12,
-      RankBadgeSize.large => 16,
-    };
-
-    Widget badge = AnimatedBuilder(
-      animation: _glowCtrl,
-      builder: (context, child) {
-        final glowRadius = widget.animated
-            ? 12.0 + _glowCtrl.value * 10.0
-            : 12.0;
-        return SizedBox(
-          width: badgeSize,
-          height: badgeSize,
-          child: CustomPaint(
-            painter: _HexBadgePainter(
-              color: rankInfo.color,
-              glowColor: rankInfo.glowColor,
-              glowRadius: glowRadius,
-              glowIntensity: widget.animated ? 0.4 + _glowCtrl.value * 0.3 : 0.4,
-            ),
-            child: Center(
-              child: Text(
-                rankInfo.emoji,
-                style: TextStyle(fontSize: fontSize),
-              ),
-            ),
-          ),
-        );
+    final rank = RankConfig.getRankInfo(xp);
+    final next = RankConfig.getNextRank(xp);
+    final badge = InteractiveRankEmblem(
+      size: switch (size) {
+        RankBadgeSize.small => 48,
+        RankBadgeSize.medium => 72,
+        RankBadgeSize.large => 100,
       },
+      color: rank.color,
+      icon: _icons[RankConfig.ranks.indexOf(rank)],
+      name: rank.name,
+      summary: '$xp XP earned',
+      target: next == null
+          ? 'Highest rank reached!'
+          : '${RankConfig.getXpToNextRank(xp)} XP to ${next.name}',
+      progress: RankConfig.getProgressToNextRank(xp),
+      animated: animated,
     );
-
-    if (!widget.showLabel) return badge;
-
+    if (!showLabel) return badge;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         badge,
         const SizedBox(height: 6),
         Text(
-          rankInfo.name.toUpperCase(),
+          rank.name.toUpperCase(),
           style: TextStyle(
-            color: rankInfo.color,
-            fontSize: labelSize,
+            color: rank.color,
+            fontSize: switch (size) {
+              RankBadgeSize.small => 9,
+              RankBadgeSize.medium => 12,
+              RankBadgeSize.large => 16,
+            },
             fontWeight: FontWeight.w700,
             letterSpacing: 1.5,
           ),
@@ -109,90 +71,4 @@ class _RankBadgeWidgetState extends State<RankBadgeWidget>
       ],
     );
   }
-}
-
-// ── Hexagonal Badge Painter ────────────────────────────────────────────────────
-
-class _HexBadgePainter extends CustomPainter {
-  final Color color;
-  final Color glowColor;
-  final double glowRadius;
-  final double glowIntensity;
-
-  _HexBadgePainter({
-    required this.color,
-    required this.glowColor,
-    required this.glowRadius,
-    required this.glowIntensity,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final cx = size.width / 2;
-    final cy = size.height / 2;
-    final r = math.min(cx, cy) - 4;
-
-    final path = _hexPath(cx, cy, r);
-
-    // Outer glow
-    final glowPaint = Paint()
-      ..color = glowColor.withValues(alpha: glowIntensity)
-      ..maskFilter = MaskFilter.blur(BlurStyle.normal, glowRadius);
-    canvas.drawPath(path, glowPaint);
-
-    // Background fill (dark)
-    final bgPaint = Paint()
-      ..color = color.withValues(alpha: 0.12)
-      ..style = PaintingStyle.fill;
-    canvas.drawPath(path, bgPaint);
-
-    // Gradient fill using shader
-    final rect = Rect.fromLTWH(0, 0, size.width, size.height);
-    final gradientPaint = Paint()
-      ..shader = LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [
-          color.withValues(alpha: 0.35),
-          color.withValues(alpha: 0.08),
-        ],
-      ).createShader(rect)
-      ..style = PaintingStyle.fill;
-    canvas.drawPath(path, gradientPaint);
-
-    // Border stroke
-    final borderPaint = Paint()
-      ..color = color.withValues(alpha: 0.75)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.0;
-    canvas.drawPath(path, borderPaint);
-
-    // Inner highlight
-    final innerPath = _hexPath(cx, cy, r * 0.85);
-    final highlightPaint = Paint()
-      ..color = color.withValues(alpha: 0.15)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.0;
-    canvas.drawPath(innerPath, highlightPaint);
-  }
-
-  Path _hexPath(double cx, double cy, double r) {
-    final path = Path();
-    for (int i = 0; i < 6; i++) {
-      final angle = (math.pi / 180) * (60 * i - 30);
-      final x = cx + r * math.cos(angle);
-      final y = cy + r * math.sin(angle);
-      if (i == 0) {
-        path.moveTo(x, y);
-      } else {
-        path.lineTo(x, y);
-      }
-    }
-    path.close();
-    return path;
-  }
-
-  @override
-  bool shouldRepaint(covariant _HexBadgePainter old) =>
-      old.glowRadius != glowRadius || old.glowIntensity != glowIntensity;
 }

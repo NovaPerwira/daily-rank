@@ -821,6 +821,25 @@ class _ProfilePageState extends State<ProfilePage> {
 
                   const SizedBox(height: 32),
 
+                  ListTile(
+                    leading: const Icon(Icons.leaderboard_outlined),
+                    title: const Text('Leaderboard'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => context.push('/leaderboard'),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.privacy_tip_outlined),
+                    title: const Text('Privacy'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => context.push('/privacy'),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.account_balance_wallet_outlined),
+                    title: const Text('Web3 Wallet'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => context.push('/web3-wallet'),
+                  ),
+                  const SizedBox(height: 24),
                   // Logout button
                   SizedBox(
                     width: double.infinity,

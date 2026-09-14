@@ -82,7 +82,7 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                     const SizedBox(height: 16),
                     const Text(
-                      'LIFE RANK',
+                      'kavushion',
                       style: TextStyle(
                         color: AppColors.textPrimary,
                         fontSize: 32,

@@ -694,7 +694,7 @@ class UserStatsService {
             id: 'mock-ac-1',
             userId: userId,
             title: 'First Step',
-            description: 'Start your journey in Life Rank',
+            description: 'Start your journey in kavushion',
             xpReward: 100,
             unlockedAt: DateTime.now().subtract(const Duration(days: 6)),
           ),

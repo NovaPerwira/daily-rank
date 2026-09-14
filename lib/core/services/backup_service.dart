@@ -122,7 +122,7 @@ class BackupService {
         fileName: fileName,
         content: csvData,
         mimeType: 'text/csv',
-        subject: 'Life Rank - Transactions Backup (CSV)',
+        subject: 'kavushion - Transactions Backup (CSV)',
       );
     } catch (e) {
       throw Exception('Gagal mengekspor transaksi ke CSV: $e');
@@ -208,7 +208,7 @@ class BackupService {
         fileName: fileName,
         content: jsonString,
         mimeType: 'application/json',
-        subject: 'Life Rank - Transactions Backup (JSON)',
+        subject: 'kavushion - Transactions Backup (JSON)',
       );
     } catch (e) {
       throw Exception('Gagal mengekspor transaksi ke JSON: $e');

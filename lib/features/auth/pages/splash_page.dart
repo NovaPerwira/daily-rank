@@ -82,7 +82,7 @@ class _SplashPageState extends State<SplashPage> {
 
             // App Name
             const Text(
-              'LIFE RANK',
+              'kavushion',
               style: TextStyle(
                 color: AppColors.textPrimary,
                 fontSize: 42,
