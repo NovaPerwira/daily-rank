@@ -1,42 +1,78 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:flutter_dotenv/flutter_dotenv.dart';
-import 'package:google_generative_ai/google_generative_ai.dart';
-import 'package:http/http.dart' as http;
+import '../model/models.dart';
+import '../util/format.dart';
+import '../util/json.dart';
+import 'ai_services.dart';
 
-import 'package:life_rank/core/models/receipt_item_model.dart';
+/// Result of parsing one receipt.
+class ReceiptParseResult {
+  final String? merchant;
+  final List<ReceiptItem> items;
+  final double? grandTotal;
+  final DateTime? transactionDate;
+  final String? detectedText;
+  final double confidence;
+  final List<double> totalCandidates;
 
-/// Parser teks OCR dari struk / nota belanja Indonesia.
-///
-/// Mendukung berbagai format umum:
-/// - Indomaret / Alfamart / Alfamidi / Lawson
-/// - KFC / McD / Pizza Hut / Chatime
-/// - Struk generik kasir POS
-/// - GoFood / GrabFood receipt
+  const ReceiptParseResult({
+    this.merchant,
+    required this.items,
+    this.grandTotal,
+    this.transactionDate,
+    this.detectedText,
+    this.confidence = 0.5,
+    this.totalCandidates = const [],
+  });
+
+  bool get hasItems => items.isNotEmpty;
+  bool get hasAmount => grandTotal != null && grandTotal! > 0;
+  bool get needsConfirmation => confidence < 0.75;
+
+  /// Default category based on the merchant.
+  String get suggestedCategory {
+    final lower = merchant?.toLowerCase();
+    if (lower == null) return 'Belanja';
+    if (['food', 'kfc', 'mcd', 'pizza', 'burger', 'jco', 'starbucks', 'chatime', 'hokben', 'solaria'].any(lower.contains)) return 'Makanan';
+    if (['gofood', 'grabfood', 'shopee'].any(lower.contains)) return 'Makanan';
+    if (['apotek', 'kimia', 'century', 'guardian', 'watson'].any(lower.contains)) return 'Kesehatan';
+    if (['gojek', 'grab', 'transjakarta', 'krl'].any(lower.contains)) return 'Transport';
+    return 'Belanja';
+  }
+}
+
+/// Indonesian receipt parser: AI image extraction plus a regex fallback for OCR
+/// text (Indomaret/Alfamart, fast-food, generic POS, GoFood/GrabFood receipts).
 class ReceiptParserService {
-  // ── AI Extraction ─────────────────────────────────────────────────────────
+  ReceiptParserService._();
 
   static Future<ReceiptParseResult> parseWithAI(Uint8List imageBytes) async {
-    final provider = dotenv.env['AI_PROVIDER']?.toLowerCase() ?? 'gemini';
-    
-    final prompt = '''
+    final mimeType = detectImageMimeType(imageBytes);
+    if (mimeType == null) throw ArgumentError('Unsupported receipt image. Use a clear JPG, PNG, or WebP image.');
+    const prompt = '''
 You are an expert receipt data extractor for Indonesian receipts.
 Analyze the provided receipt image and extract the data into a JSON object with this exact structure:
 {
   "merchant": "Name of the store (string or null)",
+  "transactionDate": "YYYY-MM-DD (string or null)",
+  "detectedText": "All readable receipt text (string)",
+  "confidence": 0.0,
+  "totalCandidates": [100000],
   "items": [
     {
       "name": "Item name / Tax / Service / Fee (string)",
-      "qty": 1, 
-      "unitPrice": 10000, 
-      "total": 10000 
+      "qty": 1,
+      "unitPrice": 10000,
+      "total": 10000
     }
   ],
-  "grandTotal": 100000 
+  "grandTotal": 100000
 }
 Rules:
 - Only output valid JSON.
+- confidence must be a number from 0 to 1 for the overall extraction.
+- totalCandidates must contain plausible final totals when the image is ambiguous.
 - Convert prices into numbers (remove Rp, dots, commas).
 - EXTRACT ALL purchased items AND ALL additional charges/fees:
   * Regular purchased items / food / drinks / groceries
@@ -47,152 +83,85 @@ Rules:
 - Do NOT include payment tender lines like "Tunai", "Cash", "Kembalian", "Change", "Debit", "QRIS", "Kembali", or overall summary lines like "Total Bayar" in the items array (put the overall final sum in grandTotal).
 - Ensure qty is always an integer >= 1.
 ''';
-
-    String text = '';
-
-    if (provider == 'openrouter') {
-      text = await _parseWithOpenRouter(prompt, imageBytes);
-    } else {
-      text = await _parseWithGemini(prompt, imageBytes);
-    }
-
-    if (text.isEmpty) {
-      throw Exception('Gagal mendapatkan response dari AI');
-    }
-
-    // Bersihkan format markdown jika model mengembalikan blok ```json ... ```
-    text = text.trim();
-    if (text.startsWith('```json')) {
-      text = text.substring(7);
-    } else if (text.startsWith('```')) {
-      text = text.substring(3);
-    }
-    if (text.endsWith('```')) {
-      text = text.substring(0, text.length - 3);
-    }
-    text = text.trim();
-
+    final raw = await AiClient.complete(prompt, image: imageBytes, mimeType: mimeType, reasoning: true);
+    if (raw.isEmpty) throw StateError('Gagal mendapatkan response dari AI');
+    final text = AiClient.cleanJson(raw);
     try {
-      final json = jsonDecode(text);
-      final merchant = json['merchant'] as String?;
-      final grandTotal = (json['grandTotal'] as num?)?.toDouble();
-      
-      final itemsList = json['items'] as List<dynamic>? ?? [];
-      final items = itemsList.map((item) {
-        return ReceiptItem(
-          name: item['name']?.toString() ?? 'Unknown',
-          qty: (item['qty'] as num?)?.toInt() ?? 1,
-          unitPrice: (item['unitPrice'] as num?)?.toDouble() ?? 0,
-          total: (item['total'] as num?)?.toDouble() ?? 0,
-        );
-      }).toList();
-
+      final json = Map<String, dynamic>.from(jsonDecode(text) as Map);
+      final items = jsonObjects(json['items'])
+          .map((item) => ReceiptItem(
+                name: item.str('name') ?? 'Unknown',
+                qty: asDoubleOrNull(item['qty'])?.toInt() ?? 1,
+                unitPrice: asDoubleOrNull(item['unitPrice']) ?? 0.0,
+                total: asDoubleOrNull(item['total']) ?? 0.0,
+              ))
+          .toList();
+      final cands = <double>[];
+      for (final c in (json['totalCandidates'] as List? ?? const [])) {
+        final v = asDoubleOrNull(c);
+        if (v != null && v > 0 && !cands.contains(v)) cands.add(v);
+      }
+      final dateRaw = json.str('transactionDate')?.trim();
       return ReceiptParseResult(
-        merchant: merchant,
-        items: _filterItems(items),
-        grandTotal: grandTotal,
+        merchant: json.str('merchant'),
+        items: filterItems(items),
+        grandTotal: asDoubleOrNull(json['grandTotal']),
+        transactionDate: (dateRaw == null || dateRaw.isEmpty) ? null : Dates.parseDate(dateRaw),
+        detectedText: json.str('detectedText'),
+        confidence: (asDoubleOrNull(json['confidence']) ?? 0.5).clamp(0.0, 1.0),
+        totalCandidates: cands,
       );
     } catch (e) {
-      throw Exception('Format JSON tidak sesuai: $e\nResponse: $text');
+      throw StateError('Format JSON tidak sesuai: $e\nResponse: $text');
     }
   }
 
-  static Future<String> _parseWithGemini(String prompt, Uint8List imageBytes) async {
-    final apiKey = dotenv.env['GEMINI_API_KEY'];
-    if (apiKey == null || apiKey.isEmpty) {
-      throw Exception('API Key Gemini tidak ditemukan di .env. Silakan tambahkan GEMINI_API_KEY Anda.');
+  static String? detectImageMimeType(Uint8List bytes) {
+    if (bytes.length >= 3 && bytes[0] == 0xff && bytes[1] == 0xd8 && bytes[2] == 0xff) return 'image/jpeg';
+    if (bytes.length >= 8 && bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4e && bytes[3] == 0x47) return 'image/png';
+    if (bytes.length >= 12 && String.fromCharCodes(bytes.sublist(0, 4)) == 'RIFF' && String.fromCharCodes(bytes.sublist(8, 12)) == 'WEBP') {
+      return 'image/webp';
     }
-
-    final model = GenerativeModel(
-      model: 'gemini-1.5-flash', // Bisa diganti ke model lain
-      apiKey: apiKey,
-    );
-
-    final response = await model.generateContent([
-      Content.multi([
-        TextPart(prompt),
-        DataPart('image/jpeg', imageBytes),
-      ])
-    ]);
-
-    return response.text ?? '';
+    return null;
   }
 
-  static Future<String> _parseWithOpenRouter(String prompt, Uint8List imageBytes) async {
-    final apiKey = dotenv.env['OPENROUTER_API_KEY'];
-    if (apiKey == null || apiKey.isEmpty) {
-      throw Exception('API Key OpenRouter tidak ditemukan di .env. Silakan tambahkan OPENROUTER_API_KEY Anda.');
-    }
-
-    final model = dotenv.env['OPENROUTER_MODEL'] ?? 'google/gemini-2.5-flash-lite';
-    final base64Image = base64Encode(imageBytes);
-
-    final response = await http.post(
-      Uri.parse('https://openrouter.ai/api/v1/chat/completions'),
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer $apiKey',
-        'HTTP-Referer': 'https://github.com/novap/life_rank', // Required by OpenRouter
-        'X-Title': 'kavushion', // Optional by OpenRouter
-      },
-      body: jsonEncode({
-        'model': model,
-        'messages': [
-          {
-            'role': 'user',
-            'content': [
-              {
-                'type': 'text',
-                'text': prompt,
-              },
-              {
-                'type': 'image_url',
-                'image_url': {
-                  'url': 'data:image/jpeg;base64,$base64Image',
-                }
-              }
-            ]
-          }
-        ],
-        'reasoning': {
-          'enabled': true
-        }
-      }),
-    );
-
-    if (response.statusCode != 200) {
-      throw Exception('OpenRouter API Error: ${response.statusCode} - ${response.body}');
-    }
-
-    final json = jsonDecode(response.body);
-    return json['choices']?[0]?['message']?['content'] ?? '';
-  }
-
-  // ── Public API ────────────────────────────────────────────────────────────
-
-  /// Parse teks OCR mentah menjadi daftar [ReceiptItem].
-  /// Juga mengembalikan nama merchant jika terdeteksi.
+  /// Parses raw OCR text into items, merchant, total and date.
   static ReceiptParseResult parse(String rawText) {
-    final lines = rawText
-        .split('\n')
-        .map((l) => l.trim())
-        .where((l) => l.isNotEmpty)
-        .toList();
-
+    final lines = rawText.split('\n').map((l) => l.trim()).where((l) => l.isNotEmpty).toList();
     final merchant = _detectMerchant(rawText);
     final items = _extractItems(lines);
     final total = _extractTotal(lines);
-
     return ReceiptParseResult(
       merchant: merchant,
       items: items,
       grandTotal: total,
+      transactionDate: _detectDate(lines),
+      detectedText: rawText,
+      confidence: total == null ? 0.35 : (merchant == null ? 0.6 : 0.8),
+      totalCandidates: total == null ? const [] : [total],
     );
   }
 
-  // ── Merchant Detection ────────────────────────────────────────────────────
+  static DateTime? _detectDate(List<String> lines) {
+    final ymd = RegExp(r'\b(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})\b');
+    final dmy = RegExp(r'\b(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})\b');
+    for (final line in lines) {
+      final patterns = [ymd, dmy];
+      for (var index = 0; index < patterns.length; index++) {
+        final m = patterns[index].firstMatch(line);
+        if (m == null) continue;
+        var year = int.parse(m.group(index == 0 ? 1 : 3)!);
+        final month = int.parse(m.group(2)!);
+        final day = int.parse(m.group(index == 0 ? 3 : 1)!);
+        if (year < 100) year += 2000;
+        if (month < 1 || month > 12 || day < 1 || day > Dates.daysInMonth(year, month)) continue;
+        return DateTime(year, month, day);
+      }
+    }
+    return null;
+  }
 
-  static const _merchantKeywords = {
+  static const _merchantKeywords = <String, String>{
     'indomaret': 'Indomaret',
     'alfamart': 'Alfamart',
     'alfamidi': 'Alfamidi',
@@ -205,11 +174,11 @@ Rules:
     'superindo': 'Super Indo',
     'giant': 'Giant',
     'hero': 'Hero Supermarket',
-    'mcdonald': 'McDonald\'s',
+    'mcdonald': "McDonald's",
     'kfc': 'KFC',
     'burger king': 'Burger King',
     'pizza hut': 'Pizza Hut',
-    'domino': 'Domino\'s Pizza',
+    'domino': "Domino's Pizza",
     'jco': 'J.Co',
     'starbucks': 'Starbucks',
     'chatime': 'Chatime',
@@ -230,61 +199,35 @@ Rules:
 
   static String? _detectMerchant(String text) {
     final lower = text.toLowerCase();
-    for (final entry in _merchantKeywords.entries) {
-      if (lower.contains(entry.key)) return entry.value;
+    for (final e in _merchantKeywords.entries) {
+      if (lower.contains(e.key)) return e.value;
     }
     return null;
   }
 
-  // ── Total Extraction ──────────────────────────────────────────────────────
-
   static double? _extractTotal(List<String> lines) {
-    // Coba cari baris dengan kata kunci total (prioritas: grand total dulu)
-    final totalPatterns = [
-      // Grand Total / Total Bayar
-      RegExp(
-        r'(?:grand\s*total|total\s*bayar|jumlah\s*bayar|total\s*tagihan|total\s*pembayaran)[:\s]*(?:rp\.?\s*)?([0-9][0-9.,]+)',
-        caseSensitive: false,
-      ),
-      // Total biasa
-      RegExp(
-        r'(?:^|\s)total[:\s]+(?:rp\.?\s*)?([0-9][0-9.,]+)',
-        caseSensitive: false,
-      ),
-      // Jumlah / Amount
-      RegExp(
-        r'(?:jumlah|amount|tagihan|bayar)[:\s]+(?:rp\.?\s*)?([0-9][0-9.,]+)',
-        caseSensitive: false,
-      ),
-      // Rp standalone (ambil yang terbesar)
+    final patterns = [
+      RegExp(r'(?:grand\s*total|total\s*bayar|jumlah\s*bayar|total\s*tagihan|total\s*pembayaran)[:\s]*(?:rp\.?\s*)?([0-9][0-9.,]+)', caseSensitive: false),
+      RegExp(r'(?:^|\s)total[:\s]+(?:rp\.?\s*)?([0-9][0-9.,]+)', caseSensitive: false),
+      RegExp(r'(?:jumlah|amount|tagihan|bayar)[:\s]+(?:rp\.?\s*)?([0-9][0-9.,]+)', caseSensitive: false),
       RegExp(r'rp\.?\s*([0-9][0-9.,]{3,})', caseSensitive: false),
     ];
-
     double? best;
-    for (final pattern in totalPatterns) {
+    for (var index = 0; index < patterns.length; index++) {
       for (final line in lines) {
-        final match = pattern.firstMatch(line);
-        if (match != null) {
-          final val = _parseAmount(match.group(1)!);
-          if (val != null && val > 0) {
-            if (best == null || val > best) {
-              best = val;
-            }
-          }
-        }
+        final m = patterns[index].firstMatch(line);
+        if (m == null) continue;
+        final v = _parseAmount(m.group(1)!);
+        if (v != null && v > 0 && (best == null || v > best)) best = v;
       }
-      if (best != null && totalPatterns.indexOf(pattern) < 3) { break; }
+      if (best != null && index < 3) break;
     }
     return best;
   }
 
-  // ── Item Extraction ───────────────────────────────────────────────────────
-
   static List<ReceiptItem> _extractItems(List<String> lines) {
     final items = <ReceiptItem>[];
-
-    // Baris yang harus dilewati (header / footer struk)
-    final skipPatterns = RegExp(
+    final skip = RegExp(
       r'(?:struk|receipt|terima\s*kasih|thank\s*you|nota|invoice|kasir|cashier|'
       r'npwp|no\.?\s*trans|tanggal|date|jam|time|address|alamat|telepon|phone|'
       r'website|email|instagram|follow|powered|aplikasi|app|version|versi|'
@@ -294,198 +237,97 @@ Rules:
       r'payment|lunas|paid)',
       caseSensitive: false,
     );
-
-    // Pola 1: "NAMA ITEM   2 x 5.000   10.000"
-    final patternQtyUnitTotal = RegExp(
-      r'^(.+?)\s+(\d+)\s*[xX×]\s*(?:rp\.?\s*)?([0-9][0-9.,]+)\s+(?:rp\.?\s*)?([0-9][0-9.,]+)\s*$',
-    );
-
-    // Pola Khusus: Pajak, PB1, PPN, Service Charge, Biaya Layanan, Ongkir, Pembulatan
-    final patternFeeLine = RegExp(
+    final qtyUnitTotal = RegExp(r'^(.+?)\s+(\d+)\s*[xX×]\s*(?:rp\.?\s*)?([0-9][0-9.,]+)\s+(?:rp\.?\s*)?([0-9][0-9.,]+)\s*$');
+    final feeLine = RegExp(
       r'^(?:biaya\s*)?(pajak.*?|ppn.*?|pb\s*1.*?|pb01.*?|tax.*?|service(?:\s*charge)?.*?|layanan.*?|ongkir.*?|pembulatan.*?|diskon.*?|potongan.*?)(?:[:\s]+)(?:rp\.?\s*)?([0-9][0-9.,]+)\s*$',
       caseSensitive: false,
     );
+    final nameTotal = RegExp(r'^(.+?)\s{2,}(?:rp\.?\s*)?([0-9][0-9.,]{2,})\s*$');
+    final dottedTotal = RegExp(r'^(.+?)\s*\.{3,}\s*(?:rp\.?\s*)?([0-9][0-9.,]{2,})\s*$');
+    final nextQty = RegExp(r'^(\d+)\s*[xX×]\s*(?:rp\.?\s*)?([0-9][0-9.,]+)(?:\s+(?:rp\.?\s*)?([0-9][0-9.,]+))?', caseSensitive: false);
+    final onlyNumbers = RegExp(r'^[\d\s.,\-=*#@]+$');
 
-    // Pola 2: "NAMA ITEM   10.000"  (qty=1, tanpa satuan)
-    final patternNameTotal = RegExp(
-      r'^(.+?)\s{2,}(?:rp\.?\s*)?([0-9][0-9.,]{2,})\s*$',
-    );
-
-    // Pola 3: "NAMA ITEM .............. 10.000"
-    final patternDottedTotal = RegExp(
-      r'^(.+?)\s*\.{3,}\s*(?:rp\.?\s*)?([0-9][0-9.,]{2,})\s*$',
-    );
-
-    for (int i = 0; i < lines.length; i++) {
-      final line = lines[i];
-
-      // Skip baris header/footer
-      if (skipPatterns.hasMatch(line)) continue;
-      // Skip baris terlalu pendek
-      if (line.length < 4) continue;
-      // Skip baris yang isinya hanya angka / simbol
-      if (RegExp(r'^[\d\s.,\-=*#@]+$').hasMatch(line)) continue;
-
-      // Cek apakah baris ini adalah Pajak / Service / Layanan
-      final mFee = patternFeeLine.firstMatch(line);
-      if (mFee != null) {
-        final feeName = _cleanName(mFee.group(1)!);
-        final feeTotal = _parseAmount(mFee.group(2)!) ?? 0;
-        if (feeName.isNotEmpty && feeTotal > 0) {
-          items.add(ReceiptItem(name: feeName, qty: 1, unitPrice: feeTotal, total: feeTotal));
-          continue;
-        }
+    ReceiptItem? singleLineItem(String line) {
+      var m = feeLine.firstMatch(line);
+      if (m != null) {
+        final name = _cleanName(m.group(1)!);
+        final total = _parseAmount(m.group(2)!) ?? 0.0;
+        if (name.isNotEmpty && total > 0) return ReceiptItem(name: name, qty: 1, unitPrice: total, total: total);
       }
-
-      // Coba Pola 1: qty × unit = total
-      final m1 = patternQtyUnitTotal.firstMatch(line);
-      if (m1 != null) {
-        final name = _cleanName(m1.group(1)!);
-        final qty = int.tryParse(m1.group(2)!) ?? 1;
-        final unit = _parseAmount(m1.group(3)!) ?? 0;
-        final total = _parseAmount(m1.group(4)!) ?? 0;
+      m = qtyUnitTotal.firstMatch(line);
+      if (m != null) {
+        final name = _cleanName(m.group(1)!);
+        final total = _parseAmount(m.group(4)!) ?? 0.0;
         if (name.isNotEmpty && total > 0) {
-          items.add(ReceiptItem(name: name, qty: qty, unitPrice: unit, total: total));
-          continue;
+          return ReceiptItem(name: name, qty: int.tryParse(m.group(2)!) ?? 1, unitPrice: _parseAmount(m.group(3)!) ?? 0.0, total: total);
         }
       }
-
-      // Coba Pola 3: nama ........ harga
-      final m3 = patternDottedTotal.firstMatch(line);
-      if (m3 != null) {
-        final name = _cleanName(m3.group(1)!);
-        final total = _parseAmount(m3.group(2)!) ?? 0;
-        if (name.isNotEmpty && total > 0) {
-          items.add(ReceiptItem(name: name, qty: 1, unitPrice: total, total: total));
-          continue;
-        }
+      m = dottedTotal.firstMatch(line);
+      if (m != null) {
+        final name = _cleanName(m.group(1)!);
+        final total = _parseAmount(m.group(2)!) ?? 0.0;
+        if (name.isNotEmpty && total > 0) return ReceiptItem(name: name, qty: 1, unitPrice: total, total: total);
       }
-
-      // Coba Pola 2: nama   harga
-      final m2 = patternNameTotal.firstMatch(line);
-      if (m2 != null) {
-        final name = _cleanName(m2.group(1)!);
-        final total = _parseAmount(m2.group(2)!) ?? 0;
-        // Hindari angka yang mungkin nomor struk / tanggal (terlalu kecil)
-        if (name.isNotEmpty && total >= 100) {
-          items.add(ReceiptItem(name: name, qty: 1, unitPrice: total, total: total));
-          continue;
-        }
+      m = nameTotal.firstMatch(line);
+      if (m != null) {
+        final name = _cleanName(m.group(1)!);
+        final total = _parseAmount(m.group(2)!) ?? 0.0;
+        // Small numbers are usually receipt numbers or dates.
+        if (name.isNotEmpty && total >= 100) return ReceiptItem(name: name, qty: 1, unitPrice: total, total: total);
       }
-
-      // Pola 4: baris nama saja, lalu baris berikut berisi "N x Rp.XXX"
-      if (i + 1 < lines.length) {
-        final nextLine = lines[i + 1].trim();
-        final mQty = RegExp(
-          r'^(\d+)\s*[xX×]\s*(?:rp\.?\s*)?([0-9][0-9.,]+)(?:\s+(?:rp\.?\s*)?([0-9][0-9.,]+))?',
-          caseSensitive: false,
-        ).firstMatch(nextLine);
-        if (mQty != null) {
-          final name = _cleanName(line);
-          final qty = int.tryParse(mQty.group(1)!) ?? 1;
-          final unit = _parseAmount(mQty.group(2)!) ?? 0;
-          final total = _parseAmount(mQty.group(3) ?? '') ?? unit * qty;
-          if (name.isNotEmpty && unit > 0) {
-            items.add(ReceiptItem(name: name, qty: qty, unitPrice: unit, total: total));
-            i++; // lewati baris berikut
-            continue;
-          }
-        }
-      }
+      return null;
     }
 
-    // Deduplicate & filter item noise
-    return _filterItems(items);
+    var i = 0;
+    while (i < lines.length) {
+      final line = lines[i];
+      if (skip.hasMatch(line) || line.length < 4 || onlyNumbers.hasMatch(line)) {
+        i++;
+        continue;
+      }
+      final item = singleLineItem(line);
+      if (item != null) {
+        items.add(item);
+        i++;
+        continue;
+      }
+      // Name on one line, "N x Rp.XXX" on the next.
+      final next = i + 1 < lines.length ? nextQty.firstMatch(lines[i + 1].trim()) : null;
+      if (next != null) {
+        final name = _cleanName(line);
+        final qty = int.tryParse(next.group(1)!) ?? 1;
+        final unit = _parseAmount(next.group(2)!) ?? 0.0;
+        final total = next.group(3) != null ? (_parseAmount(next.group(3)!) ?? unit * qty) : unit * qty;
+        if (name.isNotEmpty && unit > 0) {
+          items.add(ReceiptItem(name: name, qty: qty, unitPrice: unit, total: total));
+          i += 2;
+          continue;
+        }
+      }
+      i++;
+    }
+    return filterItems(items);
   }
 
-  // ── Helpers ───────────────────────────────────────────────────────────────
+  static String _cleanName(String raw) => raw.replaceAll(RegExp(r'[*@#\-=|]+'), '').replaceAll(RegExp(r'\s{2,}'), ' ').trim();
 
-  /// Bersihkan nama item dari karakter tak perlu
-  static String _cleanName(String raw) {
-    return raw
-        .replaceAll(RegExp(r'[*@#\-=|]+'), '')
-        .replaceAll(RegExp(r'\s{2,}'), ' ')
-        .trim();
-  }
-
-  /// Parse string harga menjadi double (handle titik ribuan & koma desimal)
+  /// "10.500", "10,500", "10.500,00", "10500" → double.
   static double? _parseAmount(String raw) {
     if (raw.isEmpty) return null;
-    // Contoh input: "10.500", "10,500", "10.500,00", "10500"
-    String cleaned = raw.trim();
-    // Jika ada koma di akhir (desimal Indonesia): "10.500,00" → "10500"
-    if (cleaned.contains(',')) {
-      // Koma adalah desimal → hapus titik ribuan, ganti koma jadi titik
-      cleaned = cleaned.replaceAll('.', '').replaceAll(',', '.');
-    } else {
-      // Titik mungkin ribuan → hapus saja
-      cleaned = cleaned.replaceAll('.', '');
-    }
-    // Hapus karakter non-numeric kecuali titik
+    var cleaned = raw.trim();
+    cleaned = cleaned.contains(',') ? cleaned.replaceAll('.', '').replaceAll(',', '.') : cleaned.replaceAll('.', '');
     cleaned = cleaned.replaceAll(RegExp(r'[^0-9.]'), '');
     return double.tryParse(cleaned);
   }
 
-  /// Filter item yang tidak masuk akal (duplikat nama, harga 0, nama terlalu pendek)
-  static List<ReceiptItem> _filterItems(List<ReceiptItem> items) {
+  /// Drops zero-priced lines, payment tender lines and duplicates.
+  static List<ReceiptItem> filterItems(List<ReceiptItem> items) {
     final seen = <String>{};
-    final result = <ReceiptItem>[];
-    for (final item in items) {
-      if (item.effectiveTotal <= 0) continue;
-      if (item.name.length < 2) continue;
-
-      // Tolak baris yang murni tender uang atau ringkasan grand total struk
-      final lowerName = item.name.toLowerCase().trim();
-      if (RegExp(
-        r'^(?:total|grand\s*total|total\s*bayar|jumlah\s*bayar|subtotal|sub\s*total|kembalian|change|kembali|tunai|cash|debit|kredit|credit|qris|bayar)$',
-      ).hasMatch(lowerName)) {
-        continue;
-      }
-
-      final key = '${item.name.toLowerCase()}|${item.effectiveTotal}';
-      if (seen.contains(key)) continue;
-      seen.add(key);
-      result.add(item);
-    }
-    return result;
-  }
-}
-
-/// Hasil parse satu struk
-class ReceiptParseResult {
-  final String? merchant;
-  final List<ReceiptItem> items;
-  final double? grandTotal;
-
-  const ReceiptParseResult({
-    this.merchant,
-    required this.items,
-    this.grandTotal,
-  });
-
-  bool get hasItems => items.isNotEmpty;
-
-  /// Kategori default berdasarkan merchant
-  String get suggestedCategory {
-    if (merchant == null) return 'Belanja';
-    final lower = merchant!.toLowerCase();
-    if (lower.contains('food') || lower.contains('kfc') || lower.contains('mcd') ||
-        lower.contains('pizza') || lower.contains('burger') || lower.contains('jco') ||
-        lower.contains('starbucks') || lower.contains('chatime') ||
-        lower.contains('hokben') || lower.contains('solaria')) {
-      return 'Makanan';
-    }
-    if (lower.contains('gofood') || lower.contains('grabfood') || lower.contains('shopee')) {
-      return 'Makanan';
-    }
-    if (lower.contains('apotek') || lower.contains('kimia') || lower.contains('century') ||
-        lower.contains('guardian') || lower.contains('watson')) {
-      return 'Kesehatan';
-    }
-    if (lower.contains('gojek') || lower.contains('grab') || lower.contains('transjakarta') ||
-        lower.contains('krl')) {
-      return 'Transport';
-    }
-    return 'Belanja';
+    final tender = RegExp(r'^(?:total|grand\s*total|total\s*bayar|jumlah\s*bayar|subtotal|sub\s*total|kembalian|change|kembali|tunai|cash|debit|kredit|credit|qris|bayar)$');
+    return items.where((item) {
+      if (item.effectiveTotal <= 0 || item.name.length < 2) return false;
+      if (tender.hasMatch(item.name.toLowerCase().trim())) return false;
+      return seen.add('${item.name.toLowerCase()}|${item.effectiveTotal}');
+    }).toList();
   }
 }
