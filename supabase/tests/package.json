@@ -1,0 +1,8 @@
+{
+  "name": "ledger-sync-sql-tests",
+  "private": true,
+  "type": "module",
+  "description": "Runs supabase/migrations/20261013000000_ledger_sync.sql against a disposable in-memory Postgres (PGlite). Never connects to a real project.",
+  "scripts": { "test": "node --test" },
+  "devDependencies": { "@electric-sql/pglite": "0.3.0" }
+}
