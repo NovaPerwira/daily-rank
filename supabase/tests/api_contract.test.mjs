@@ -63,7 +63,9 @@ describe('shared vectors: the server verdicts equal the client verdicts', () => 
 
 describe('every failure carries a stable code', () => {
   it('the migration has a detail code on every raise', () => {
-    const lines = sqlText('migrations/20261014000000_core_accounts_ledger.sql').split('\n').filter((l) => l.includes('raise exception'));
+    const lines = ['migrations/20261014000000_core_accounts_ledger.sql', 'migrations/20261015000000_accounts_opening_and_upload.sql']
+      .flatMap((f) => sqlText(f).split('\n'))
+      .filter((l) => l.includes('raise exception'));
     assert.ok(lines.length >= 40);
     for (const l of lines) assert.match(l, /detail = 'E_[A-Z_]+'/, l.trim());
   });

@@ -442,11 +442,20 @@ language sql stable security invoker set search_path = '' as $$
   group by a.id, a.opening_balance;
 $$;
 
-create or replace view public.account_balances with (security_invoker = true) as
-  select a.id, a.user_id, a.name, a.type, a.scope, a.currency, a.is_liability, a.is_liquid, a.is_investable,
-         public.account_balance(a.id, current_date) as balance
-  from public.accounts a
-  where a.archived_at is null;
+-- Created only if absent: later migrations (20261015…) extend this view, and re-running this file must not strip their columns.
+do $$
+begin
+  if to_regclass('public.account_balances') is null then
+    execute $v$
+      create view public.account_balances with (security_invoker = true) as
+      select a.id, a.user_id, a.name, a.type, a.scope, a.currency, a.is_liability, a.is_liquid, a.is_investable,
+      public.account_balance(a.id, current_date) as balance
+      from public.accounts a
+      where a.archived_at is null
+    $v$;
+  end if;
+end;
+$$;
 
 -- snapshot balance minus computed balance on the same day; non-zero means "propose an adjustment".
 create or replace function public.reconciliation_difference(p_account uuid, p_as_of date)
