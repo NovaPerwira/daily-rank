@@ -7,3 +7,6 @@
 -dontwarn com.google.mlkit.vision.text.japanese.JapaneseTextRecognizerOptions
 -dontwarn com.google.mlkit.vision.text.korean.KoreanTextRecognizerOptions$Builder
 -dontwarn com.google.mlkit.vision.text.korean.KoreanTextRecognizerOptions
+
+# Enum constant names are written to the on-device ledger and sent to the server: never rename or unbox them.
+-keep enum com.example.flutter_application_1.capture.** { *; }
