@@ -43,6 +43,7 @@ class Routes {
   static const addIncome = '/add-income';
   static const autoCapture = '/auto-capture';
   static const cloudSync = '/cloud-sync';
+  static const accounts = '/accounts';
 
   // RPG mode.
   static const arena = '/arena';

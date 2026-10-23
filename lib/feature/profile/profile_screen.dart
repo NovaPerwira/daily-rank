@@ -335,6 +335,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           _SettingsRow(Icons.category_outlined, 'Kategori pengeluaran', tint: AppColors.danger, onTap: () => showManageCategoriesSheet(context, 'expense')),
                           _SettingsRow(Icons.category_rounded, 'Kategori pemasukan', tint: AppColors.xpGreen, onTap: () => showManageCategoriesSheet(context, 'income')),
                         ]),
+                        const _SettingsLabel('Rekening'),
+                        _SettingsGroup([
+                          _SettingsRow(Icons.account_balance_wallet_outlined, 'Rekening & saldo',
+                              subtitle: 'Bank, e-wallet, kartu, dan utang · saldo dihitung server', onTap: () => AppNav.push(Routes.accounts)),
+                        ]),
                         const _SettingsLabel('Pencatatan otomatis'),
                         _SettingsGroup([
                           _SettingsRow(Icons.bolt_rounded, 'Catat dari notifikasi',

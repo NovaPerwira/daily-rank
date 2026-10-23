@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../feature/accounts/accounts_screen.dart';
 import '../../feature/auth/auth_store.dart';
 import '../../feature/autocapture/ui/auto_capture_screen.dart';
 import '../../feature/sync/ui/cloud_sync_screen.dart';
@@ -84,6 +85,7 @@ GoRouter buildRouter() {
           // Device-wide settings (not account data), so not wrapped in _userScoped.
           _route(Routes.autoCapture, (_, __) => const AutoCaptureScreen()),
           _route(Routes.cloudSync, (_, __) => const CloudSyncScreen()),
+          _route(Routes.accounts, (_, __) => _userScoped(() => const AccountsScreen())),
           _route(Routes.arena,(_, __) => _userScoped(() => const ArenaScreen())),
           _route(Routes.tasksGame, (_, __) => _userScoped(() => const TasksGameScreen())),
           _route(Routes.character, (_, __) => const CharacterEditorScreen()),

@@ -129,6 +129,16 @@ class LedgerAccount {
   final bool isInvestable;
   final bool archived;
 
+  /// False when the user has not entered the starting balance yet. [openingBalance] is then 0 but is NOT a
+  /// confirmed zero: show "Belum diisi", and treat any total that includes it as incomplete.
+  final bool openingBalanceKnown;
+
+  /// Balance today as computed by the server; present when read from the balances view, null otherwise.
+  final Money? balance;
+
+  /// Id of the device pocket this account was uploaded from, if any.
+  final String? legacyPocketId;
+
   const LedgerAccount({
     required this.id,
     required this.name,
@@ -140,6 +150,9 @@ class LedgerAccount {
     required this.isLiquid,
     required this.isInvestable,
     required this.archived,
+    this.openingBalanceKnown = true,
+    this.balance,
+    this.legacyPocketId,
   });
 
   bool get isLiability => type.isLiability;
@@ -155,6 +168,11 @@ class LedgerAccount {
     isLiquid: _bool(j, 'is_liquid'),
     isInvestable: _bool(j, 'is_investable'),
     archived: j['archived_at'] != null,
+    openingBalanceKnown: j.containsKey('opening_balance_known')
+        ? _bool(j, 'opening_balance_known')
+        : true,
+    balance: j['balance'] == null ? null : Money.fromJson(j['balance']),
+    legacyPocketId: _strOrNull(j, 'legacy_pocket_id'),
   );
 }
 

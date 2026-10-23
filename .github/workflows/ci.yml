@@ -28,9 +28,9 @@ jobs:
         run: cp .env.example .env
       - run: flutter pub get
       - name: Format (code written under the documented phases must stay formatted)
-        run: dart format --output=none --set-exit-if-changed lib/core/api lib/feature/autocapture lib/feature/sync test/api test/autocapture test/sync
+        run: dart format --output=none --set-exit-if-changed lib/core/api lib/feature/accounts lib/feature/autocapture lib/feature/sync test/accounts test/api test/autocapture test/sync
       - name: Analyze new code (strict)
-        run: flutter analyze lib/core/api lib/feature/autocapture lib/feature/sync test/api test/autocapture test/sync
+        run: flutter analyze lib/core/api lib/feature/accounts lib/feature/autocapture lib/feature/sync test/accounts test/api test/autocapture test/sync
       - name: Analyze whole project (existing hints are not fatal yet)
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
       - run: flutter test

@@ -329,7 +329,12 @@ void main() {
     test(
       'every code the database raises is known to the client, and nothing server-only is missing',
       () {
-        final sql = File(_sqlPath).readAsStringSync();
+        final sql = Directory('supabase/migrations')
+            .listSync()
+            .whereType<File>()
+            .where((f) => f.path.endsWith('.sql'))
+            .map((f) => f.readAsStringSync())
+            .join('\n');
         final inSql = RegExp(
           r"detail = '(E_[A-Z_]+)'",
         ).allMatches(sql).map((m) => m.group(1)!).toSet();

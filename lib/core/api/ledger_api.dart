@@ -9,8 +9,6 @@ import 'money.dart';
 /// Every method either returns its result or throws an `ApiError`. Money-moving writes take their idempotency key
 /// from the request, so retrying a request with the same key can never post twice.
 abstract class LedgerApi {
-  Future<List<LedgerAccount>> listAccounts();
-
   /// Transactions newest first, [Page.defaultSize] per page unless [pageSize] is given (max [Page.maxSize]).
   Future<Page<LedgerTransaction>> listTransactions({
     String? accountId,

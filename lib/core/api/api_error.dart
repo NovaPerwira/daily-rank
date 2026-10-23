@@ -34,6 +34,8 @@ enum ApiErrorCode {
   voidedImmutable('E_VOIDED_IMMUTABLE'),
   immutable('E_IMMUTABLE'),
   accountLocked('E_ACCOUNT_LOCKED'),
+  batchTooLarge('E_BATCH_TOO_LARGE'),
+  accountInvalid('E_ACCOUNT_INVALID'),
 
   // Mapped from constraint names on direct table writes.
   textTooLong('E_TEXT_TOO_LONG'),
