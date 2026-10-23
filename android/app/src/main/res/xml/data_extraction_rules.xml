@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+: same exclusion for cloud backup and device-to-device transfer. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="database" path="capture.db" />
+        <exclude domain="database" path="capture.db-journal" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="database" path="capture.db" />
+        <exclude domain="database" path="capture.db-journal" />
+    </device-transfer>
+</data-extraction-rules>

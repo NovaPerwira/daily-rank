@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Captured transaction data stays on this device: keep it out of Auto Backup. -->
+<full-backup-content>
+    <exclude domain="database" path="capture.db" />
+    <exclude domain="database" path="capture.db-journal" />
+</full-backup-content>
