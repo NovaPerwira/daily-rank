@@ -1,0 +1,74 @@
+# Continuous integration for Daily Rank.
+#
+# NOT YET RUN on GitHub: this file was written locally and could not be executed here. The same checks are
+# reproducible locally with `bash tools/check_all.sh`, which is the reference for what must pass.
+name: ci
+
+on:
+  push:
+    branches: [main, 'm0-*']
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  flutter:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.2'
+          channel: stable
+          cache: true
+      - name: Public client config for asset bundling (placeholder values only)
+        run: cp .env.example .env
+      - run: flutter pub get
+      - name: Format (code written under the documented phases must stay formatted)
+        run: dart format --output=none --set-exit-if-changed lib/core/api lib/feature/autocapture lib/feature/sync test/api test/autocapture test/sync
+      - name: Analyze new code (strict)
+        run: flutter analyze lib/core/api lib/feature/autocapture lib/feature/sync test/api test/autocapture test/sync
+      - name: Analyze whole project (existing hints are not fatal yet)
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - run: flutter test
+
+  android-unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.2'
+          channel: stable
+          cache: true
+      - run: cp .env.example .env
+      - run: flutter pub get
+      - name: Point Gradle at the Flutter SDK
+        run: echo "flutter.sdk=$FLUTTER_ROOT" > android/local.properties
+      - name: JVM unit tests (parser, ledger, sync)
+        working-directory: android
+        run: ./gradlew :app:testDebugUnitTest
+
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: supabase/tests/package-lock.json
+      - name: Migrations and RLS on a disposable in-memory Postgres (never a real project)
+        working-directory: supabase/tests
+        run: |
+          npm ci
+          npm test

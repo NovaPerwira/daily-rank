@@ -1,3 +1,5 @@
+> **Partly superseded (2026-10-23).** Product direction and requirements now live in `product/PRD.md`; financial definitions in `architecture/financial-data-model.md`. File paths below refer to an older layout (`lib/features/...`; the app now uses `lib/feature/...`). Kept as history.
+
 # Daily Rank — Blueprint produk keuangan bergamifikasi
 
 Status: USULAN UNTUK REVIEW, bukan implementasi dan bukan asesmen investasi tervalidasi.

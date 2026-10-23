@@ -1,3 +1,5 @@
+> **Partly superseded (2026-10-23).** Product direction and requirements now live in `product/PRD.md`; financial definitions in `architecture/financial-data-model.md`. File paths below refer to an older layout (`lib/features/...`; the app now uses `lib/feature/...`). Kept as history.
+
 # Daily Rank v2 — Flow Aplikasi, Profiling Risiko & Daftar Fitur
 
 Status: **Fase 1 selesai; Fase 2+ masih rencana.** Dokumen ini memperbarui `finance-product-blueprint.md`

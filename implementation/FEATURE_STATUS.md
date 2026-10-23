@@ -54,6 +54,7 @@ Legend: **Verified** = tests exist and were run successfully · **Present** = co
 | SQL tests `supabase/tests/core_ledger.test.mjs` (core accounts/ledger migration, 2 users, disposable in-memory Postgres 17.4 with stand-in auth/storage) | 53 passed, 0 failed; mutation check (3 guards disabled) failed 6 tests as expected | 2026-10-23 |
 | `test/api/api_contract_test.dart` (money, validators, shared vectors, error-code parity with SQL, models, cursor) | 28 passed | 2026-10-23 |
 | SQL `supabase/tests/api_contract.test.mjs` (shared vectors + stable error codes on the real SQL) | 11 passed | 2026-10-23 |
+| `bash tools/check_all.sh` on the M0 branch (format, analyze, Flutter tests, Android JVM tests with --rerun-tasks, database tests) | all 6 steps PASS: Flutter 183, Kotlin 138, SQL 85; whole-project analyze still 69 existing hints | 2026-10-23 |
 | `flutter build apk --debug` / `--release` | built | 2026-10-23 |
 | `flutter analyze` (whole project) | 69 issues (infos; 2 warnings in an untouched file) | 2026-10-23 |
 
@@ -70,5 +71,5 @@ Not verified: anything on a physical device; any live Supabase project; the clai
 
 **Not started (in master order):** MVP modules 1–11 (Phase 6, starting with M0 foundation in `implementation/ROADMAP.md`) and production readiness (Phase 7). Deferred inside Phase 3: business, trading, investment, snapshot and preference tables (designed in `database/schema.md` §3.4, created with their modules).
 
-**Repository hygiene found:** 129 uncommitted paths including pre-existing deletions; nothing from these phases is
+**Repository hygiene:** resolved on branch `m0-restructure-snapshot` (6 commits; `main` untouched, nothing pushed). Before this, HEAD held the older `lib/features` tree and the current app existed only as untracked files.
 committed; the doc set above lives untracked in `product/`, `architecture/`, `implementation/`.

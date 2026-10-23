@@ -30,15 +30,13 @@ Generic definition of done for every milestone: requirements' acceptance criteri
 screens meet `ux/navigation-and-screens.md` §9 · `FEATURE_STATUS.md` updated · migrations have a tested rollback ·
 `flutter analyze` clean for new code · no claim without a run.
 
-### M0 — Foundation (S–M) — **do first**
-- Resolve repository hygiene: 129 uncommitted paths (including pre-existing deletions) reviewed and committed in coherent
-  commits; nothing committed blindly. *Needs the owner: I could not commit earlier (permission was denied).*
-- CI that runs `dart format --set-exit-if-changed`, `flutter analyze`, `flutter test`, the Gradle unit tests and
-  `npm test` in `supabase/tests` (none exists today).
+### M0 — Foundation (S–M) — **in progress (2026-10-23)**
+- Repository hygiene: **done on branch `m0-restructure-snapshot`** (5 commits; `main` untouched). Finding: HEAD still held the older `lib/features` tree, so the current app existed only as untracked files; a verified snapshot archive was also written outside the repo (`../backups/daily-rank-snapshot-2026-10-23.tgz`). Next: owner reviews the branch and merges; line-ending warnings (CRLF) are cosmetic.
+- CI: `.github/workflows/ci.yml` and `tools/check_all.sh` written (**the workflow has not run on GitHub yet**).
 - Make the SQL test harness the migration gate (all migrations on a disposable Postgres on every change).
-- Mark stale legacy docs and tests (`docs/finance-p0-verification.md` references files that no longer exist).
-- Brand alignment plan: package name, display label, application id (decision on whether to change the id; it affects upgrades).
-- Environment documentation (`.env` keys, which are public vs secret).
+- Stale legacy docs marked (`docs/*`). Done.
+- Brand alignment: decision D-14 recorded (keep application id, package and URL scheme; rename only visible names). Not applied yet.
+- Environment documentation: `implementation/ENVIRONMENT.md` written.
 - **Gate:** CI green on a clean checkout; one command reproduces the numbers in `FEATURE_STATUS.md`.
 
 ### M1 — Authentication and profile (S–M; mostly exists)

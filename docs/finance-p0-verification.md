@@ -1,3 +1,5 @@
+> **STALE (2026-10-23).** This verification record describes an earlier code layout (`lib/features/...`) and tests (`test/risk_profile_test.dart`, `test/finance_database_test.mjs`, ...) that are not in the repository any more, so its results cannot be reproduced and must not be cited as current. Current verified results: `implementation/FEATURE_STATUS.md`; reproduce with `bash tools/check_all.sh`.
+
 # Finance P0 — implementation and local verification
 
 Scope: continue the existing dirty worktree; do not reset, clean, commit, deploy SQL, or add subscriptions/investment recommendations. Approval is `finance-product-blueprint.md`, not the later scoring/paywall proposal. This is a verified local increment, **not full P0/release acceptance**.
