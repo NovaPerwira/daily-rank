@@ -1,0 +1,35 @@
+{
+  "_comment": "Shared validation vectors. The Dart client validators (test/api) and the SQL functions (supabase/tests/api_contract.test.mjs) must give the same verdicts. Edit here first. DEMO values only.",
+  "version": 1,
+  "amount": [
+    { "input": "1", "valid": true },
+    { "input": "0.01", "valid": true },
+    { "input": "1234.5", "valid": true },
+    { "input": "250000", "valid": true },
+    { "input": "9999999999999.99", "valid": true },
+    { "input": "0", "valid": false },
+    { "input": "0.00", "valid": false },
+    { "input": "-1", "valid": false },
+    { "input": "-0.01", "valid": false },
+    { "input": "10.001", "valid": false },
+    { "input": "0.001", "valid": false },
+    { "input": "10000000000000", "valid": false },
+    { "input": "99999999999999", "valid": false }
+  ],
+  "date": [
+    { "input": "1989-12-31", "valid": false },
+    { "input": "1990-01-01", "valid": true },
+    { "input": "2024-02-29", "valid": true },
+    { "input": "TODAY", "valid": true },
+    { "input": "TODAY+1", "valid": true },
+    { "input": "TODAY+2", "valid": false },
+    { "input": "2999-01-01", "valid": false }
+  ],
+  "kind": [
+    { "input": "income", "valid": true },
+    { "input": "expense", "valid": true },
+    { "input": "transfer", "valid": false },
+    { "input": "gift", "valid": false },
+    { "input": "", "valid": false }
+  ]
+}
