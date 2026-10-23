@@ -38,6 +38,7 @@ Status: **Phase 3 DRAFT v0.1**. Covers the tables and functions added or changed
 | Function | Invoker | Granted to | Purpose |
 |---|---|---|---|
 | `create_transaction`, `create_transfer`, `void_transaction` | invoker | `authenticated` | idempotent writes |
+| `upload_device_accounts` | invoker | `authenticated` | idempotent import of the caller's own device accounts (always the caller; scope fixed to personal) |
 | `account_balance`, `reconciliation_difference`, view `account_balances` (`security_invoker = true`) | invoker | `authenticated` | reads |
 | `purge_old_idempotency_keys` | invoker | `service_role` only | retention |
 | `check_transfer_group`, `check_reversal_link`, `transactions_before_write`, `accounts_guard` | invoker (triggers) | not callable by clients | integrity |

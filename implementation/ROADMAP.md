@@ -44,7 +44,8 @@ screens meet `ux/navigation-and-screens.md` §9 · `FEATURE_STATUS.md` updated �
   start, time zone, enabled modules); account export and deletion Edge Functions (design from API contract §7.6).
 - **Depends on:** M0. **Gate:** session-expiry and deletion tests (cascade already proven in SQL); export contains all user tables.
 
-### M2 — Onboarding and accounts (M)
+### M2 — Onboarding and accounts (M) — **accounts part built (2026-10-23); S-03 and S-17 not yet**
+- Done: `AccountsApi` + `SupabaseAccountsApi`, unknown-opening-balance migration, `upload_device_accounts`, S-16 Rekening screen with preview-then-upload banner, tests (SQL 13, Dart 47). Not done: S-03 first-setup integration, S-17 reconciliation (needs the transactions API, M3), WalletStore still the source for transactions until M3 backfill, nothing run against a real Supabase project or a device.
 - Supabase-backed `LedgerApi` (accounts part), S-03/S-16/S-17, device-pocket upload (idempotent via `legacy_pocket_id`),
   "unknown ≠ zero" opening balances.
 - **Depends on:** M1; database (done). **Gate:** account RLS tests (done) + Dart tests with a fake `LedgerApi`; upload twice creates once.

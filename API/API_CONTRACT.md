@@ -119,6 +119,8 @@ something (or is a bug).
 | `E_VOIDED_IMMUTABLE` | DB | no | A voided transaction cannot change |
 | `E_IMMUTABLE` | DB | no | Kind, direction, links and owner cannot change |
 | `E_ACCOUNT_LOCKED` | DB | no | Type/scope/currency cannot change once the account has transactions |
+| `E_BATCH_TOO_LARGE` | DB | no | More than 50 accounts in one upload call (the client sends in batches of 50) |
+| `E_ACCOUNT_INVALID` | DB | no | Account data failed validation (name, type, currency, opening balance) |
 | `E_TEXT_TOO_LONG` | C | no | Category > 80 or note > 4000 characters |
 | `E_STALE` | T | no | The row changed since it was read (revision mismatch); reload |
 | `FORBIDDEN` | T | no | Row level security refused the write |
@@ -156,10 +158,10 @@ in the app (none yet for the new model). Existing = already in the project and u
 ### 7.1 Accounts and income sources — table access
 | Operation | Call | DB | Models |
 |---|---|---|---|
-| List accounts with balance | `select` on view `account_balances` | ✔ | `LedgerAccount` (balance read via `Money.fromJson`) |
-| Create / rename / archive / change flags | `insert` / `update` on `accounts` (`archived_at`) | ✔ | `LedgerAccount` |
+| List accounts with balance | `select` on view `account_balances` (columns: id, user_id, name, type, scope, currency, is_liability, is_liquid, is_investable, balance, opening_balance_known, opening_balance, opening_date, legacy_pocket_id) | ✔ | `LedgerAccount` (balance via `Money.fromJson`), `AccountsApi.listAccounts` |
+| Create / rename / archive / change flags | `insert` / `update` on `accounts` (`archived_at`); a new account without a balance is stored with `opening_balance_known = false` | ✔ | `AccountDraft`, `AccountPatch`, `AccountsApi` (implemented by `SupabaseAccountsApi` over `PostgrestGateway`) |
 | Delete | `delete` on `accounts` — refused while it has transactions (foreign key) | ✔ | — |
-| Upload a device pocket | `insert` with `legacy_pocket_id` (unique per user → safe to repeat) | ✔ | — |
+| Upload device accounts ("kantong") | RPC `upload_device_accounts(p_items)` — idempotent per `(user, legacy_pocket_id)`, ≤ 50 per call, per-item result `created` / `exists` / `rejected` (+ code); always personal scope; opening balance 0 with `opening_known = false` is stored as "not entered" | ✔ | `DeviceAccount`, `UploadResult` |
 | Income sources CRUD | table `income_sources` | ✔ | `IncomeSource` |
 
 Account `type`, `scope` and `currency` cannot change once it has transactions (`E_ACCOUNT_LOCKED`).
@@ -270,6 +272,8 @@ POST rpc/create_transaction
 | Money parsing/bounds/JSON, validators, vectors, error mapping + code parity with SQL, parameter names equal SQL signatures, strict models, cursor | `test/api/api_contract_test.dart` | 27 passed |
 | Same vectors against the real SQL; stable code on every failure; no id probing | `supabase/tests/api_contract.test.mjs` | 11 passed |
 | Underlying semantics, RLS, constraints, rollback | `supabase/tests/core_ledger.test.mjs`, `ledger_sync.test.mjs` | 53 + 21 passed |
+| Accounts: unknown opening balance, idempotent device upload, per-user isolation, rollback (SQL) | `supabase/tests/accounts_upload.test.mjs` | 13 passed |
+| Accounts: money text, pocket mapping, `SupabaseAccountsApi` against a fake gateway, error text, account screen | `test/accounts/*` | 47 passed |
 
 Not tested: calls through a real PostgREST/Supabase (the SQL is called directly), Edge Functions (none built), concurrency
 of simultaneous requests, rate limiting.
@@ -278,6 +282,7 @@ of simultaneous requests, rate limiting.
 
 - v0.1 (Phase 4): first contract; error codes added to the Phase 3 migration (which is not applied anywhere, so it was
   amended in place rather than adding a migration).
+- v0.2 (M2): `upload_device_accounts`, `opening_balance_known`, two new codes (`E_BATCH_TOO_LARGE`, `E_ACCOUNT_INVALID`); `AccountsApi` split from `LedgerApi`.
 - Open: confirm the PostgREST error shape (`details` carries Postgres DETAIL) against a real project; decide where the
   `import-parse` Edge Function stores uploads and for how long (D-05); add rate limiting; create the retention schedule
   for idempotency keys; write the Supabase-backed `LedgerApi`.

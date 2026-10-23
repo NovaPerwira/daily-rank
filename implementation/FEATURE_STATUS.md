@@ -24,7 +24,7 @@ Legend: **Verified** = tests exist and were run successfully · **Present** = co
 |---|---|---|
 | A. Auth & profile | Present | Supabase Auth, profile, onboarding assessment; account deletion/export not verified |
 | B. Onboarding | Present | Assessment + setup; "unknown ≠ zero" not fully applied (legacy zero defaults) |
-| C. Accounts | **Conflict** | Pockets are device-only; linked via `note` prefix (C-07) |
+| C. Accounts | **Partial (M2)** | Server accounts, unknown opening balance, device-pocket upload and the Rekening screen are built and tested (SQL + fake-gateway Dart tests); transactions still use the device pocket link until the M3 backfill (C-07); not run against a real project or device |
 | C. Income/expense | Present | `transactions`; kinds limited to income/expense/saving/investment |
 | C. Transfers | **Conflict** | Category-text pairing (C-01) |
 | C. Refunds | **Conflict** | Inconsistent between summaries (C-04) |
@@ -54,6 +54,8 @@ Legend: **Verified** = tests exist and were run successfully · **Present** = co
 | SQL tests `supabase/tests/core_ledger.test.mjs` (core accounts/ledger migration, 2 users, disposable in-memory Postgres 17.4 with stand-in auth/storage) | 53 passed, 0 failed; mutation check (3 guards disabled) failed 6 tests as expected | 2026-10-23 |
 | `test/api/api_contract_test.dart` (money, validators, shared vectors, error-code parity with SQL, models, cursor) | 28 passed | 2026-10-23 |
 | SQL `supabase/tests/api_contract.test.mjs` (shared vectors + stable error codes on the real SQL) | 11 passed | 2026-10-23 |
+| `supabase/tests/accounts_upload.test.mjs` (unknown opening balance, idempotent device upload, isolation, rollback) | 13 passed | 2026-10-23 |
+| `test/accounts/*` (money text, pocket mapping, SupabaseAccountsApi on a fake gateway, error text, Rekening screen) | 47 passed | 2026-10-23 |
 | `bash tools/check_all.sh` on the M0 branch (format, analyze, Flutter tests, Android JVM tests with --rerun-tasks, database tests) | all 6 steps PASS: Flutter 183, Kotlin 138, SQL 85; whole-project analyze still 69 existing hints | 2026-10-23 |
 | `flutter build apk --debug` / `--release` | built | 2026-10-23 |
 | `flutter analyze` (whole project) | 69 issues (infos; 2 warnings in an untouched file) | 2026-10-23 |

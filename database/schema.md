@@ -14,7 +14,8 @@ Engine: PostgreSQL (Supabase). Tested on PostgreSQL 17.4 (PGlite) — **not** ye
 |---|---|---|
 | `supabase/migrations.sql` | existing (base) | profiles, user_stats, transactions, achievements, quests, … |
 | `supabase/migrations/2026…_*.sql` (10 files) | existing | finance P0, journey, web3, import, inbox, ownership, membership, interim ledger sync |
-| `supabase/migrations/20261014000000_core_accounts_ledger.sql` | **new (this phase)** | accounts, income sources, transfer/refund/void semantics, balances, imports, audit, idempotency |
+| `supabase/migrations/20261015000000_accounts_opening_and_upload.sql` + rollback | **new (M2)** | `accounts.opening_balance_known` (unknown ≠ zero), balances view gains `opening_balance_known`, `opening_balance`, `opening_date`, `legacy_pocket_id`; RPC `upload_device_accounts` |
+| `supabase/migrations/20261014000000_core_accounts_ledger.sql` | **new (Phase 3)** | accounts, income sources, transfer/refund/void semantics, balances, imports, audit, idempotency |
 | `supabase/rollbacks/20261014000000_core_accounts_ledger.down.sql` | **new** | destructive rollback of the above (warns; legacy rows survive) |
 | `supabase/tests/` | **new** | PGlite harness, fixtures (`fixtures/core_demo.sql`, DEMO data), tests |
 
@@ -127,6 +128,9 @@ Not created now so no unused tables ship. Outline only:
 No data is migrated by this phase. Backfill (device pockets → accounts, note prefix → `account_id`, transfer pairing)
 is a separate, reviewed step with a dry run on staging (architecture §11).
 
+### Device accounts (M2)
+`upload_device_accounts` creates personal-scope accounts from the on-device pockets, once per `(user, legacy_pocket_id)`. The client maps pocket types (trading, crypto → `investment`; a credit pocket's debt becomes a negative opening balance; a zero balance → unknown). One bad item is rejected without stopping the rest. Not yet run against real data.
+
 ## 6. Soft deletion, retention, deletion of a user
 
 - **Soft delete:** new-model transactions are *voided*, never hard-deleted by clients (RLS). Voided rows stay for audit and
@@ -136,6 +140,8 @@ is a separate, reviewed step with a dry run on staging (architecture §11).
   and storage files per import-retention window (default 30 days for files, rows kept with the job).
 - **Account deletion:** deleting the `auth.users` row cascades to every table above (tested, including transfer pairs).
   Storage objects are removed by the deletion Edge Function (not built yet).
+
+Rollbacks run in reverse order: `20261015…down.sql` first, then `20261014…down.sql`.
 
 ## 7. Known limitations (stated, not hidden)
 
