@@ -59,41 +59,6 @@ class _HeroPainter extends CustomPainter {
         ..shader = const LinearGradient(colors: [HeaderColors.start, HeaderColors.mid, HeaderColors.end])
             .createShader(Rect.fromPoints(Offset.zero, Offset(size.width, size.height * 1.1))),
     );
-    canvas.drawRect(
-      rect,
-      Paint()
-        ..shader = RadialGradient(colors: [HeaderColors.glow.al(0.45), Colors.transparent])
-            .createShader(Rect.fromCircle(center: Offset(size.width * 0.95, size.height * 0.15), radius: size.width * 0.7)),
-    );
-    final line = Paint()
-      ..color = Colors.white.al(0.05)
-      ..strokeWidth = 1;
-    for (var x = 0.0; x < size.width; x += gridStep) {
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), line);
-    }
-    for (var y = 0.0; y < size.height; y += gridStep) {
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), line);
-    }
-    // Concentric curves: the "lekukan" motif.
-    final c = Offset(size.width * 1.02, size.height * 0.05);
-    for (var i = 1; i <= 5; i++) {
-      canvas.drawCircle(
-        c,
-        size.width * 0.16 * i,
-        Paint()
-          ..color = Colors.white.al(0.075 - i * 0.01)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.2,
-      );
-    }
-    canvas.drawCircle(
-      Offset(-size.width * 0.15, size.height * 1.05),
-      size.width * 0.5,
-      Paint()
-        ..color = HeaderColors.accent.al(0.10)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2,
-    );
   }
 
   @override
@@ -108,23 +73,13 @@ class ContentSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const arch = ArchTopBorder();
     return Transform.translate(
       offset: Offset(0, -overlap),
       child: Container(
         width: double.infinity,
-        decoration: ShapeDecoration(
-          shape: arch,
-          gradient: LinearGradient(colors: [AppColors.primary.al(0.2), AppColors.primary, AppColors.primary.al(0.2)]),
-        ),
-        padding: const EdgeInsets.only(top: 2.5),
-        child: DecoratedBox(
-          decoration: ShapeDecoration(shape: arch, color: AppColors.background),
-          child: DecoratedBox(
-            decoration: ShapeDecoration(shape: arch, gradient: Gradients.sheet),
-            child: Padding(padding: const EdgeInsets.only(top: 34), child: child),
-          ),
-        ),
+        decoration: BoxDecoration(color: AppColors.background, borderRadius: const BorderRadius.vertical(top: Radius.circular(28))),
+        padding: const EdgeInsets.only(top: 24),
+        child: child,
       ),
     );
   }
@@ -140,37 +95,26 @@ class CircleAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final strokeColor = onDark ? HeaderColors.stroke : AppColors.textPrimary.al(0.55);
-    final tint = onDark ? HeaderColors.text : AppColors.textPrimary;
     return Semantics(
       button: true,
       label: label,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
+      child: Pressable(
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            // Double ring: thin outer halo + solid inner circle.
             Container(
-              width: 62,
-              height: 62,
-              padding: const EdgeInsets.all(5),
+              width: 56,
+              height: 56,
               decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: GradientBoxBorder(gradient: onDark ? Gradients.ring(Colors.white) : Gradients.ring(), width: 1.2),
+                color: onDark ? Colors.white.al(0.16) : AppColors.card,
+                borderRadius: BorderRadius.circular(16),
+                border: onDark ? null : Border.all(color: AppColors.cardBorder),
               ),
-              child: Container(
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: onDark ? Gradients.tint(Colors.white) : Gradients.card,
-                  border: GradientBoxBorder(gradient: LinearGradient(colors: [strokeColor, AppColors.primary.al(0.7)]), width: 1.4),
-                ),
-                child: Icon(icon, color: tint, size: 24),
-              ),
+              child: Icon(icon, color: onDark ? HeaderColors.text : AppColors.primary, size: 24),
             ),
             const SizedBox(height: 6),
-            Text(label, maxLines: 1, style: TextStyle(color: onDark ? HeaderColors.textMuted : AppColors.textSecondary, fontSize: 12)),
+            Text(label, maxLines: 1, style: TextStyle(color: onDark ? HeaderColors.textMuted : AppColors.textSecondary, fontSize: 12, fontWeight: FontWeight.w500)),
           ]),
         ),
       ),

@@ -1,3 +1,4 @@
+import 'dart:ui' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -57,6 +58,7 @@ class _LifeRankAppState extends State<LifeRankApp> with WidgetsBindingObserver {
           return KeyedSubtree(
             key: ValueKey(dark),
             child: MaterialApp.router(
+              scrollBehavior: const _IosScroll(),
               title: 'kavushion',
               debugShowCheckedModeBanner: false,
               theme: theme,
@@ -188,4 +190,16 @@ class _RouteGuardState extends State<RouteGuard> {
 
   @override
   Widget build(BuildContext context) => widget.child;
+}
+
+
+/// iOS feel everywhere: bouncing scroll, and drag-to-scroll with mouse/trackpad on web and desktop.
+class _IosScroll extends MaterialScrollBehavior {
+  const _IosScroll();
+  @override
+  ScrollPhysics getScrollPhysics(BuildContext context) => const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics());
+  @override
+  Set<PointerDeviceKind> get dragDevices => {PointerDeviceKind.touch, PointerDeviceKind.mouse, PointerDeviceKind.trackpad, PointerDeviceKind.stylus};
+  @override
+  Widget buildOverscrollIndicator(BuildContext context, Widget child, ScrollableDetails details) => child;
 }

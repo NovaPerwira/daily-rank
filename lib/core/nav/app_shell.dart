@@ -1,4 +1,6 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 
 import '../ui/components.dart';
@@ -26,6 +28,7 @@ class AppShell extends StatelessWidget {
       child: Scaffold(
         backgroundColor: AppColors.background,
         resizeToAvoidBottomInset: true,
+        extendBody: true,
         body: child,
         bottomNavigationBar: (isTab && !imeVisible) ? _ShellBottomBar(route: route) : null,
       ),
@@ -41,51 +44,42 @@ class _ShellBottomBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final selected = switch (route) {
       Routes.dashboard => 0,
-      Routes.cashflow => 1,
-      Routes.goals => 2,
-      Routes.stats => 3,
-      Routes.profile => 4,
+      Routes.accounts => 1,
+      Routes.goals => 3,
+      Routes.cashflow => 4,
       _ => -1,
     };
-    final bar = NotchedBarBorder(
-      borderGradient: LinearGradient(colors: [AppColors.primary.al(0.7), AppColors.cardBorder, AppColors.primary.al(0.35)]),
-    );
-    return Container(
-      color: AppColors.background,
-      padding: EdgeInsets.only(left: 14, right: 14, bottom: 10 + MediaQuery.of(context).padding.bottom),
+    final bottom = MediaQuery.of(context).padding.bottom;
+    final dark = AppColors.palette.isDark;
+    return TutorialTarget(
+      id: 'bar',
       child: SizedBox(
-        height: 28 + 66,
+        height: 64 + bottom + 14,
         child: Stack(clipBehavior: Clip.none, children: [
-          // Floating bar with a curved notch for the docked button.
+          // Figma "Tab bar": plain bar, a wide faint indigo shadow upwards, the active tab as an indigo pill.
           Positioned(
-            top: 28,
             left: 0,
             right: 0,
-            height: 66,
-            child: TutorialTarget(
-              id: 'bar',
-              child: DecoratedBox(
-                decoration: ShapeDecoration(
-                  shape: bar,
-                  color: AppColors.navBar,
-                  shadows: [BoxShadow(color: AppColors.primary.al(0.35), blurRadius: 16, offset: const Offset(0, 4))],
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  child: Row(children: [
-                    _NavItem(Icons.castle_outlined, Icons.castle_rounded, 'Beranda', selected == 0, () => AppNav.openTab(Routes.dashboard)),
-                    _NavItem(Icons.menu_book_outlined, Icons.menu_book_rounded, 'Transaksi', selected == 1, () => AppNav.openTab(Routes.cashflow)),
-                    const Spacer(),
-                    _NavItem(Icons.military_tech_outlined, Icons.military_tech_rounded, 'Progres', selected == 3, () => AppNav.openTab(Routes.stats)),
-                    _NavItem(Icons.face_outlined, Icons.face_rounded, 'Profil', selected == 4, () => AppNav.openTab(Routes.profile)),
-                  ]),
-                ),
+            bottom: 0,
+            height: 64 + bottom,
+            child: Container(
+              padding: EdgeInsets.only(bottom: bottom),
+              decoration: BoxDecoration(
+                color: AppColors.navBar,
+                border: dark ? Border(top: BorderSide(color: AppColors.cardBorder)) : null,
+                boxShadow: dark ? null : const [BoxShadow(color: Color(0x123629B7), blurRadius: 30, offset: Offset(0, -5))],
               ),
+              child: Row(children: [
+                _NavItem((c) => SvgPicture.asset('assets/images/figma/home/tab_home.svg', height: 20, colorFilter: ColorFilter.mode(c, BlendMode.srcIn)), 'Beranda', selected == 0, () => AppNav.openTab(Routes.dashboard)),
+                _NavItem((c) => Icon(CupertinoIcons.chart_bar_fill, color: c, size: 22), 'Rekening', selected == 1, () => AppNav.openTab(Routes.accounts)),
+                const Spacer(flex: 2),
+                _NavItem((c) => Icon(CupertinoIcons.chart_pie_fill, color: c, size: 22), 'Anggaran', selected == 3, () => AppNav.openTab(Routes.goals)),
+                _NavItem((c) => Icon(CupertinoIcons.creditcard_fill, color: c, size: 22), 'Transaksi', selected == 4, () => AppNav.openTab(Routes.cashflow)),
+              ]),
             ),
           ),
-          // Centre button: fastest path to log income. Goals stays reachable from Beranda ("Tujuan & budget").
           Positioned(
-            top: -7,
+            top: 0,
             left: 0,
             right: 0,
             child: Center(
@@ -93,35 +87,23 @@ class _ShellBottomBar extends StatelessWidget {
                 id: 'goals',
                 child: Semantics(
                   button: true,
-                  label: 'Catat penghasilan',
-                  child: GestureDetector(
-                    onTap: () => AppNav.push(Routes.addIncome),
+                  label: 'Catat transaksi',
+                  child: Pressable(
+                    scale: 0.9,
+                    onTap: () => AppNav.push(Routes.addTransaction),
                     child: Container(
-                      width: 58,
-                      height: 58,
+                      width: 56,
+                      height: 56,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        gradient: LinearGradient(colors: [AppColors.primaryLight, AppColors.primary, AppColors.primaryDark], begin: Alignment.topLeft, end: Alignment.bottomRight),
-                        border: Border.all(color: AppColors.navBar, width: 3),
-                        boxShadow: [BoxShadow(color: AppColors.primary.al(0.6), blurRadius: 12, offset: const Offset(0, 4))],
+                        color: const Color(0xFFFF4267),
+                        border: Border.all(color: AppColors.navBar, width: 4),
                       ),
-                      child: Container(
-                        margin: const EdgeInsets.all(3),
-                        decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.white.al(0.5))),
-                        child: Icon(Icons.add_rounded, color: AppColors.onPrimary, size: 28),
-                      ),
+                      child: const Icon(CupertinoIcons.add, color: Colors.white, size: 26),
                     ),
                   ),
                 ),
               ),
-            ),
-          ),
-          Positioned(
-            bottom: 9,
-            left: 0,
-            right: 0,
-            child: ExcludeSemantics(
-              child: Text('Penghasilan', textAlign: TextAlign.center, style: TextStyle(color: AppColors.navInactive, fontSize: 11)),
             ),
           ),
         ]),
@@ -130,43 +112,44 @@ class _ShellBottomBar extends StatelessWidget {
   }
 }
 
+/// Active tab: indigo pill with icon + label. Inactive tabs: grey icon only.
 class _NavItem extends StatelessWidget {
-  final IconData icon;
-  final IconData activeIcon;
+  final Widget Function(Color) icon;
   final String label;
   final bool active;
   final VoidCallback onTap;
-  const _NavItem(this.icon, this.activeIcon, this.label, this.active, this.onTap);
+  const _NavItem(this.icon, this.label, this.active, this.onTap);
 
   @override
-  Widget build(BuildContext context) {
-    final color = active ? AppColors.primary : AppColors.navInactive;
-    final pill = active ? 1.0 : 0.0;
-    return Expanded(
-      child: Semantics(
-        selected: active,
-        button: true,
-        label: label,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onTap,
-          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 220),
-              width: 48,
-              height: 30,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(15),
-                gradient: LinearGradient(colors: [AppColors.primaryLight.al(0.30 * pill), AppColors.primary.al(0.06 * pill)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-                border: Border.all(color: AppColors.primary.al(0.5 * pill), width: 1.2),
+  Widget build(BuildContext context) => Expanded(
+        flex: active ? 3 : 2,
+        child: Semantics(
+          selected: active,
+          button: true,
+          label: label,
+          child: Pressable(
+            scale: 0.92,
+            onTap: onTap,
+            child: Center(
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOut,
+                height: 40,
+                padding: EdgeInsets.symmetric(horizontal: active ? 14 : 8),
+                decoration: BoxDecoration(color: active ? AppColors.primary : Colors.transparent, borderRadius: BorderRadius.circular(20)),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  icon(active ? AppColors.onPrimary : AppColors.navInactive),
+                  if (active) ...[
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(label,
+                          maxLines: 1, overflow: TextOverflow.fade, softWrap: false, style: TextStyle(color: AppColors.onPrimary, fontSize: 12, height: 16 / 12)),
+                    ),
+                  ],
+                ]),
               ),
-              child: Icon(active ? activeIcon : icon, color: color, size: 22),
             ),
-            const SizedBox(height: 2),
-            Text(label, style: TextStyle(color: color, fontSize: 11, fontWeight: active ? FontWeight.w600 : FontWeight.w400)),
-          ]),
+          ),
         ),
-      ),
-    );
-  }
+      );
 }

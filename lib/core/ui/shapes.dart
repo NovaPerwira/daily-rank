@@ -5,12 +5,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 
 /// Asymmetric "leaf" corners: big on top-start/bottom-end, small on the other two.
-BorderRadius leafRadius({double big = 28, double small = 10}) => BorderRadius.only(
-      topLeft: Radius.circular(big),
-      topRight: Radius.circular(small),
-      bottomRight: Radius.circular(big),
-      bottomLeft: Radius.circular(small),
-    );
+BorderRadius leafRadius({double big = 28, double small = 10}) => BorderRadius.circular(math.min(big, 18).toDouble());
 
 const StadiumBorder pillShape = StadiumBorder();
 
@@ -94,6 +89,12 @@ class NotchedBarBorder extends ShapeBorder {
 }
 
 /// Shared gradients so every surface uses the same mint light direction.
+/// Soft diffused card shadow (Finology style).
+/// Figma "Card / 1": a very wide, faint indigo shadow. Dark mode stays flat.
+List<BoxShadow> softShadow() => AppColors.palette.isDark
+    ? const []
+    : const [BoxShadow(color: Color(0x123629B7), blurRadius: 30, offset: Offset(0, 4))];
+
 class Gradients {
   Gradients._();
 
@@ -108,26 +109,26 @@ class Gradients {
   static LinearGradient get card => LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [AppColors.card, AppColors.card, Color.lerp(AppColors.card, AppColors.primary, 0.03)!],
+        colors: [AppColors.card, AppColors.card],
       );
 
   /// Content sheet / page background.
   static LinearGradient get sheet => LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
-        colors: [Color.lerp(AppColors.background, AppColors.primary, 0.05)!, AppColors.background, AppColors.background],
+        colors: [AppColors.background, AppColors.background],
       );
 
   /// Accent text (big balance, highlighted titles).
   static const LinearGradient accentText = LinearGradient(
-    colors: [Colors.white, Colors.white, Color(0xFFCDF3DD)],
+    colors: [Colors.white, Colors.white],
   );
 
   /// Tinted fill for an accent colour (icon badges, chips).
   static LinearGradient tint(Color color) => LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [color.al(0.24), color.al(0.06)],
+        colors: [color.al(0.10), color.al(0.10)],
       );
 
   /// Ring stroke for outlined circles.
@@ -155,16 +156,13 @@ class GradientBorderBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = colors ?? [AppColors.primary.al(0.7), AppColors.cardBorder, AppColors.primary.al(0.35)];
     return DecoratedBox(
-      decoration: BoxDecoration(gradient: LinearGradient(colors: cs), borderRadius: radius),
-      child: Padding(
-        padding: EdgeInsets.all(width),
-        child: DecoratedBox(
-          decoration: BoxDecoration(color: fill ?? AppColors.card, borderRadius: BorderRadius.circular(math.max(0, radius.topLeft.x - width))),
-          child: child,
-        ),
+      decoration: BoxDecoration(
+        color: fill ?? AppColors.card,
+        borderRadius: radius,
+        border: Border.all(color: AppColors.cardBorder),
       ),
+      child: child,
     );
   }
 }

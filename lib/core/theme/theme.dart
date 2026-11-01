@@ -112,7 +112,10 @@ ThemeData buildAppTheme(bool dark) {
     scaffoldBackgroundColor: p.background,
     canvasColor: p.background,
     textTheme: _textTheme(),
-    splashFactory: InkRipple.splashFactory,
+    platform: TargetPlatform.iOS,
+    splashFactory: NoSplash.splashFactory,
+    highlightColor: Colors.transparent,
+    splashColor: Colors.transparent,
     dividerColor: p.cardBorder,
     appBarTheme: AppBarTheme(
       backgroundColor: p.background,
@@ -122,7 +125,7 @@ ThemeData buildAppTheme(bool dark) {
       scrolledUnderElevation: 0,
       systemOverlayStyle: dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
     ),
-    dialogTheme: DialogThemeData(backgroundColor: p.card, surfaceTintColor: Colors.transparent),
+    dialogTheme: DialogThemeData(backgroundColor: p.card, surfaceTintColor: Colors.transparent, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
     bottomSheetTheme: BottomSheetThemeData(backgroundColor: p.card, surfaceTintColor: Colors.transparent),
     snackBarTheme: SnackBarThemeData(
       backgroundColor: p.surface,
@@ -135,11 +138,11 @@ ThemeData buildAppTheme(bool dark) {
     datePickerTheme: DatePickerThemeData(backgroundColor: p.card, surfaceTintColor: Colors.transparent),
     timePickerTheme: TimePickerThemeData(backgroundColor: p.fill),
     pageTransitionsTheme: const PageTransitionsTheme(builders: {
-      TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
+      TargetPlatform.android: CupertinoPageTransitionsBuilder(),
       TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
       TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
-      TargetPlatform.windows: FadeForwardsPageTransitionsBuilder(),
-      TargetPlatform.linux: FadeForwardsPageTransitionsBuilder(),
+      TargetPlatform.windows: CupertinoPageTransitionsBuilder(),
+      TargetPlatform.linux: CupertinoPageTransitionsBuilder(),
     }),
   );
 }

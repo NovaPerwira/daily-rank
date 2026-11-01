@@ -50,10 +50,10 @@ class Routes {
   static const tasksGame = '/tasks-game';
   static const character = '/character';
 
-  static const shell = {dashboard, cashflow, goals, stats, profile, addTransaction, scanReceipt, addIncome};
+  static const shell = {dashboard, cashflow, goals, stats, profile, accounts, addTransaction, scanReceipt, addIncome};
 
   /// Pages that show the bottom bar. Form pages stay full screen so the save button is the only footer.
-  static const tabs = {dashboard, cashflow, goals, stats, profile};
+  static const tabs = {dashboard, cashflow, goals, stats, profile, accounts};
 
   static const public = {splash, welcome, login, register, verifyEmail, recover, onboardingQuestions, onboardingResult};
 }

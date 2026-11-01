@@ -170,9 +170,8 @@ class _CashflowScreenState extends State<CashflowScreen> {
             backgroundColor: AppColors.background,
             appBar: AppTopBar(
               'Transaksi',
-              containerColor: AppColors.surface,
               centered: false,
-              titleContent: Text('Transaksi', style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.w800, fontSize: 20)),
+              titleContent: Text('Transaksi', style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.w700, fontSize: 24)),
               actions: [
                 IconButton(
                   tooltip: waiting > 0 ? 'Kotak masuk, $waiting menunggu ditinjau' : 'Kotak masuk',
@@ -263,7 +262,7 @@ class _CashflowScreenState extends State<CashflowScreen> {
                         const SizedBox(height: 16),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                          decoration: BoxDecoration(color: AppColors.card, borderRadius: BorderRadius.circular(20), border: Border.all(color: AppColors.cardBorder, width: 1.2)),
+                          decoration: BoxDecoration(color: AppColors.card, borderRadius: BorderRadius.circular(16), boxShadow: softShadow()),
                           child: Row(children: [
                             Expanded(child: _LedgerValue('Pemasukan', income, AppColors.xpGreen)),
                             Container(width: 1, height: 36, color: AppColors.cardBorder),
@@ -274,7 +273,7 @@ class _CashflowScreenState extends State<CashflowScreen> {
                         const SizedBox(height: 12),
                         DailyExpenseCard(transactions: _transactions),
                         const SizedBox(height: 28),
-                        Text('RIWAYAT TRANSAKSI', style: TextStyle(color: AppColors.textSecondary, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 2.5)),
+                        Text('Riwayat transaksi', style: TextStyle(color: AppColors.textPrimary, fontSize: 16, fontWeight: FontWeight.w700)),
                         if (_transactions.length >= UserStatsService.transactionLimit) ...[
                           const SizedBox(height: 4),
                           Text('Menampilkan ${UserStatsService.transactionLimit} transaksi terbaru.', style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
@@ -283,22 +282,31 @@ class _CashflowScreenState extends State<CashflowScreen> {
                         if (filtered.isEmpty)
                           _empty()
                         else
-                          for (final tx in filtered)
-                            _TransactionTile(
-                              key: ValueKey(tx.id),
-                              tx: tx,
-                              expanded: _expanded.contains(tx.id),
-                              onToggle: () => setState(() => _expanded.contains(tx.id) ? _expanded.remove(tx.id) : _expanded.add(tx.id)),
-                              onEdit: () async {
-                                if (await showTransactionSheet(context, tx)) unawaited(_load());
-                              },
-                              onDelete: () => _delete(tx),
-                            ),
+                          for (var i = 0; i < filtered.length; i++) ...[
+                            if (i == 0 || !Dates.sameDay(filtered[i].date, filtered[i - 1].date))
+                              Padding(
+                                padding: EdgeInsets.only(top: i == 0 ? 0 : 14, bottom: 10, left: 2),
+                                child: Text(Dates.sameDay(filtered[i].date, Dates.today()) ? 'Hari ini' : Dates.id(filtered[i].date, 'dd MMM yyyy'),
+                                    style: TextStyle(color: AppColors.textMuted, fontSize: 12, fontWeight: FontWeight.w600)),
+                              ),
+                            _tileFor(filtered[i]),
+                          ],
                       ],
                     ),
                   ),
           );
         },
+      );
+
+  Widget _tileFor(TransactionModel tx) => _TransactionTile(
+        key: ValueKey(tx.id),
+        tx: tx,
+        expanded: _expanded.contains(tx.id),
+        onToggle: () => setState(() => _expanded.contains(tx.id) ? _expanded.remove(tx.id) : _expanded.add(tx.id)),
+        onEdit: () async {
+          if (await showTransactionSheet(context, tx)) unawaited(_load());
+        },
+        onDelete: () => _delete(tx),
       );
 
   Widget _empty() {
@@ -434,49 +442,55 @@ class _TransactionTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final isIncome = tx.type == 'income';
     final prefix = isIncome ? '+' : '-';
-    final amountColor = isIncome ? AppColors.xpGreen : AppColors.textPrimary;
     final note = tx.isReceiptGroup ? (tx.receiptMerchant ?? tx.displayNote) : WalletStore.decodeNote(tx.note);
     final date = Dates.sameDay(tx.date, Dates.today()) ? 'Hari ini' : Dates.id(tx.date, 'dd MMM yyyy');
     final group = tx.receiptData;
-    return Column(children: [
-      InkWell(
-        onTap: tx.isReceiptGroup ? onToggle : onEdit,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 13),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            SizedBox(width: 32, child: Text(categoryEmoji(tx), style: const TextStyle(fontSize: 19))),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(tx.category ?? 'Tanpa kategori', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.textPrimary, fontSize: 14, fontWeight: FontWeight.w600)),
-                if (note.trim().isNotEmpty) ...[
-                  const SizedBox(height: 3),
-                  Text(note, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
-                ],
-                const SizedBox(height: 3),
-                Text(date, style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
+    final tint = isIncome ? AppColors.xpGreen : AppColors.primary;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Container(
+        decoration: BoxDecoration(color: AppColors.card, borderRadius: BorderRadius.circular(16), boxShadow: softShadow()),
+        child: Column(children: [
+          InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: tx.isReceiptGroup ? onToggle : onEdit,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
+              child: Row(children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: tint.al(0.12), borderRadius: BorderRadius.circular(12)),
+                  child: Text(categoryEmoji(tx), style: const TextStyle(fontSize: 20)),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(tx.category ?? 'Tanpa kategori', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.textPrimary, fontSize: 14, fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 2),
+                    Text(note.trim().isNotEmpty ? note : date, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
+                  ]),
+                ),
+                const SizedBox(width: 8),
+                Text('$prefix Rp ${idrGroup(tx.amount)}', style: TextStyle(color: isIncome ? AppColors.xpGreen : AppColors.danger, fontSize: 13, fontWeight: FontWeight.w700)),
+                PopupMenuButton<String>(
+                  color: AppColors.card,
+                  tooltip: 'Aksi transaksi',
+                  icon: Icon(Icons.more_vert_rounded, color: AppColors.textMuted, size: 18),
+                  onSelected: (v) => v == 'edit' ? onEdit() : onDelete(),
+                  itemBuilder: (_) => [
+                    const PopupMenuItem(value: 'edit', child: Text('Ubah')),
+                    PopupMenuItem(value: 'delete', child: Text('Hapus', style: TextStyle(color: AppColors.danger))),
+                  ],
+                ),
               ]),
             ),
-            const SizedBox(width: 12),
-            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Text('$prefix Rp ${idrGroup(tx.amount)}', style: TextStyle(color: amountColor, fontSize: 14, fontWeight: FontWeight.w700)),
-              PopupMenuButton<String>(
-                color: AppColors.card,
-                tooltip: 'Aksi transaksi',
-                icon: Icon(Icons.more_horiz_rounded, color: AppColors.textMuted, size: 20),
-                onSelected: (v) => v == 'edit' ? onEdit() : onDelete(),
-                itemBuilder: (_) => [
-                  const PopupMenuItem(value: 'edit', child: Text('Ubah')),
-                  PopupMenuItem(value: 'delete', child: Text('Hapus', style: TextStyle(color: AppColors.danger))),
-                ],
-              ),
-            ]),
-          ]),
-        ),
+          ),
+          if (expanded && group != null) _ReceiptDetail(items: group.items, total: tx.amount),
+        ]),
       ),
-      if (expanded && group != null) _ReceiptDetail(items: group.items, total: tx.amount),
-      const AppDivider(thickness: 1),
-    ]);
+    );
   }
 }
 

@@ -24,6 +24,7 @@ dependencies:
 
   # UI & Fonts
   google_fonts: ^6.2.1
+  flutter_svg: ^2.0.10+1
   cupertino_icons: ^1.0.8
   percent_indicator: ^4.2.3
   fl_chart: ^0.68.0
@@ -71,6 +72,7 @@ flutter:
   assets:
     - .env
     - assets/images/
+    - assets/images/figma/home/
     - assets/animations/
   fonts:
     - family: Poppins

@@ -8,6 +8,7 @@ import '../../core/ui/fintech.dart';
 import '../../core/ui/pickers.dart';
 import '../../core/util/format.dart';
 import '../cashflow/cashflow_logic.dart';
+import 'budget_detail.dart';
 import 'debt_invest_ui.dart';
 import 'journey.dart';
 import 'journey_data.dart';
@@ -33,7 +34,7 @@ class GoalsScreen extends StatefulWidget {
 }
 
 class _GoalsScreenState extends State<GoalsScreen> {
-  _GoalsTab _tab = _GoalsTab.freedom;
+  _GoalsTab _tab = _GoalsTab.budget;
   bool _showDetails = false;
 
   @override
@@ -45,11 +46,22 @@ class _GoalsScreenState extends State<GoalsScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: AppColors.background,
-        appBar: const AppTopBar('Tujuan'),
         body: JourneyBuilder(
           builder: (context, d, _) => SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
+            padding: EdgeInsets.fromLTRB(16, MediaQuery.of(context).padding.top + 16, 16, 110),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [
+                Text(_tab == _GoalsTab.budget ? 'Anggaran' : _tab.label, style: TextStyle(color: AppColors.textPrimary, fontSize: 26, fontWeight: FontWeight.w700)),
+                const SizedBox(width: 8),
+                if (_tab == _GoalsTab.goals)
+                InkWell(
+                  onTap: () {
+                    if (_tab == _GoalsTab.goals) showFormSheet<void>(context, 'Tujuan baru', builder: (_) => const _NewGoalForm());
+                  },
+                  child: Container(width: 24, height: 24, decoration: BoxDecoration(color: AppColors.primary, shape: BoxShape.circle), child: const Icon(Icons.add_rounded, color: Colors.white, size: 18)),
+                ),
+              ]),
+              const SizedBox(height: 14),
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: ChipRow<_GoalsTab>(options: _GoalsTab.values, selected: _tab, label: (t) => t.label, onSelect: (t) => setState(() => _tab = t)),
@@ -332,15 +344,30 @@ class _BudgetTab extends StatelessWidget {
               final status = budgetStatus(spent, b.limit);
               final insight = budgetInsight(d.txs, b.category);
               return AppCard(
-                onTap: () => _editBudget(context, b.category, b.limit),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => BudgetDetailScreen(d: d, category: b.category, limit: b.limit))),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(children: [
-                    Expanded(child: Text(b.category, style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.w600))),
-                    Text('${status.emoji} ${status.label}', style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
-                    Padding(padding: const EdgeInsets.only(left: 6), child: Icon(Icons.edit_rounded, color: AppColors.textMuted, size: 16)),
+                    Container(
+                      width: 44,
+                      height: 44,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(color: AppColors.xpGreen.al(0.14), borderRadius: BorderRadius.circular(12)),
+                      child: Icon(Icons.pie_chart_rounded, color: AppColors.xpGreen, size: 22),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(b.category, style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.w700, fontSize: 15)),
+                        Text('${money(b.limit)}/bulan', style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
+                      ]),
+                    ),
+                    Icon(Icons.chevron_right_rounded, color: AppColors.textPrimary),
                   ]),
-                  const SizedBox(height: 6),
-                  Text('${money(spent)} / ${money(b.limit)}', style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
+                  const SizedBox(height: 14),
+                  Row(children: [
+                    Text(money((b.limit - spent).clamp(0, double.infinity)), style: TextStyle(color: AppColors.textPrimary, fontSize: 16, fontWeight: FontWeight.w700)),
+                    Text('  tersisa dari ${money(b.limit)}', style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
+                  ]),
                   const SizedBox(height: 8),
                   AppProgressBar(
                     progress: b.limit > 0 ? spent / b.limit : 0,
@@ -351,10 +378,8 @@ class _BudgetTab extends StatelessWidget {
                       BudgetStatus.over => AppColors.danger,
                     },
                   ),
-                  if (insight != null) ...[
-                    const SizedBox(height: 8),
-                    Text('💡 $insight', style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
-                  ],
+                  const SizedBox(height: 8),
+                  Text('${status.emoji} ${status.label}${insight != null ? ' · $insight' : ''}', style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
                 ]),
               );
             }),

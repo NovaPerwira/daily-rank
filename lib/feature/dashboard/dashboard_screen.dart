@@ -22,9 +22,10 @@ import '../journey/insights.dart';
 import '../liferank/life_rank_ui.dart';
 import '../onboarding/draft_store.dart';
 import '../web3/web3_tracking.dart';
+import 'finology_cards.dart';
 import 'next_step.dart';
 
-/// Home tab, laid out like the green fintech reference.
+/// Home tab: balance card, quick actions, today's loop and the latest records.
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
   @override
@@ -133,66 +134,83 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 onRefresh: _refresh,
                 edgeOffset: top,
                 child: ListView(
-                  padding: const EdgeInsets.only(bottom: 24),
+                  padding: const EdgeInsets.only(bottom: 110),
                   physics: const AlwaysScrollableScrollPhysics(),
                   children: [
-                    // ── Dark hero header ───────────────────────────────────
-                    HeroBackground(
-                      padding: EdgeInsets.fromLTRB(20, top + 12, 20, 52),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                        Row(children: [
-                          GestureDetector(
-                            onTap: () => AppNav.open(Routes.profile),
-                            child: Container(
-                              padding: const EdgeInsets.all(3),
-                              decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: rankFrameColor(), width: 2)),
-                              child: Container(
-                                decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)),
-                                child: CharacterAvatar(config: hero, risk: risk, size: 46),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text('Hai, ${auth.profile?.username ?? hero.name}',
-                                maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: HeaderColors.text, fontSize: 18, fontWeight: FontWeight.w600)),
-                          ),
-                          // Theme lives in Profil and learning in "Lainnya": the header only greets and hides amounts.
-                          TutorialTarget(
-                            id: 'hide',
-                            child: IconButton(
-                              tooltip: _hidden ? 'Tampilkan nominal' : 'Sembunyikan nominal',
-                              onPressed: () => setState(() => _hidden = !_hidden),
-                              icon: Icon(_hidden ? Icons.visibility_off_rounded : Icons.visibility_rounded, color: HeaderColors.textMuted, size: 22),
-                            ),
-                          ),
-                        ]),
-                        const SizedBox(height: 20),
-                        // Game HUD: the life rank is the hero of the screen.
-                        TutorialTarget(
-                          id: 'rank',
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () => AppNav.open(Routes.stats),
-                            child: LifeRankHud(stats: auth.stats, textColor: HeaderColors.text, mutedColor: HeaderColors.textMuted),
+                    // Greeting row.
+                    Appear(slideY: 0.15, child: Padding(
+                      padding: EdgeInsets.fromLTRB(20, top + 12, 12, 0),
+                      child: Row(children: [
+                        GestureDetector(
+                          onTap: () => AppNav.open(Routes.profile),
+                          child: Container(
+                            padding: const EdgeInsets.all(2),
+                            decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: AppColors.primary.al(0.35), width: 1.5)),
+                            child: CharacterAvatar(config: hero, risk: risk, size: 44),
                           ),
                         ),
-                        const SizedBox(height: 16),
-                        // Money shown as resources, not as the whole screen.
-                        TutorialTarget(
-                          id: 'money',
-                          child: Row(children: [
-                            Expanded(child: _ResourceChip('💰', _hidden ? '•••' : formatIdrCompact(position), 'Kas')),
-                            const SizedBox(width: 8),
-                            Expanded(child: _ResourceChip('⬇️', _hidden ? '•••' : formatIdrCompact(income), 'Masuk')),
-                            const SizedBox(width: 8),
-                            Expanded(child: _ResourceChip('⬆️', _hidden ? '•••' : formatIdrCompact(expense), 'Keluar')),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text('Selamat datang kembali', style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
+                            Text(auth.profile?.username ?? hero.name,
+                                maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.textPrimary, fontSize: 16, fontWeight: FontWeight.w700)),
                           ]),
                         ),
+                        TutorialTarget(
+                          id: 'hide',
+                          child: IconButton(
+                            tooltip: _hidden ? 'Tampilkan nominal' : 'Sembunyikan nominal',
+                            onPressed: () => setState(() => _hidden = !_hidden),
+                            icon: Icon(_hidden ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: AppColors.textPrimary, size: 22),
+                          ),
+                        ),
                       ]),
-                    ),
-                    // ── Content sheet ──────────────────────────────────────
-                    ContentSheet(child: _content()),
+                    )),
+                    const SizedBox(height: 16),
+                    // Balance card.
+                    Appear(delayMs: 90, slideY: 0.08, scaleFrom: 0.97, child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(20),
+                        child: HeroBackground(
+                          padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                            const Text('Saldo', style: TextStyle(color: HeaderColors.textMuted, fontSize: 12)),
+                            const SizedBox(height: 2),
+                            TutorialTarget(
+                              id: 'money',
+                              child: _hidden
+                                  ? const Text('Rp •••', style: TextStyle(color: HeaderColors.text, fontSize: 32, fontWeight: FontWeight.w700))
+                                  : AnimatedCount(value: position.toDouble(), format: (v) => 'Rp ${idrGroup(v)}', style: const TextStyle(color: HeaderColors.text, fontSize: 32, fontWeight: FontWeight.w700, letterSpacing: -0.5)),
+                            ),
+                            const SizedBox(height: 14),
+                            TutorialTarget(
+                              id: 'rank',
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () => AppNav.open(Routes.stats),
+                                child: LifeRankHud(stats: auth.stats, textColor: HeaderColors.text, mutedColor: HeaderColors.textMuted),
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            Container(
+                              padding: const EdgeInsets.symmetric(vertical: 10),
+                              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
+                              child: Row(children: [
+                                Expanded(child: _StatCell('MASUK', _hidden ? '•••' : formatIdrCompact(income), const Color(0xFF1FB57F))),
+                                Container(width: 1, height: 28, color: const Color(0xFFECEEF2)),
+                                Expanded(child: _StatCell('KELUAR', _hidden ? '•••' : formatIdrCompact(expense), const Color(0xFFFF4267))),
+                                Container(width: 1, height: 28, color: const Color(0xFFECEEF2)),
+                                Expanded(child: _StatCell('SELISIH', _hidden ? '•••' : formatIdrCompact(income - expense), const Color(0xFF3629B7))),
+                              ]),
+                            ),
+                          ]),
+                        ),
+                      ),
+                    )),
+                    const SizedBox(height: 20),
+                    Appear(delayMs: 180, slideY: 0.06, child: _content()),
                   ],
                 ),
               ),
@@ -235,7 +253,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               TutorialTarget(
                 id: 'quests',
                 child: Row(children: [
-                  Expanded(child: Text('⚔️ Misi Hari Ini', style: TextStyle(color: AppColors.textPrimary, fontSize: 16, fontWeight: FontWeight.w700))),
+                  Expanded(child: Text('Misi hari ini', style: TextStyle(color: AppColors.textPrimary, fontSize: 16, fontWeight: FontWeight.w700))),
                   StreakPill(journey),
                 ]),
               ),
@@ -279,6 +297,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
           return Column(children: [for (final tx in shown) _RecentRow(key: ValueKey(tx.id), tx: tx, hidden: _hidden)]);
         }),
       ),
+      JourneyBuilder(
+        refreshKey: _transactions.length,
+        builder: (context, journey, _) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (journey.state.budgets.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            _SectionTitle('Anggaran bulanan', action: 'Atur', onTap: () => AppNav.openTab(Routes.goals)),
+            const SizedBox(height: 6),
+            MonthlyBudgetsRow(d: journey, onTap: () => AppNav.openTab(Routes.goals)),
+          ],
+          const SizedBox(height: 16),
+          SpendingDonutCard(transactions: _transactions),
+        ]),
+      ),
     ]);
   }
 
@@ -299,30 +330,14 @@ class _SectionTitle extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 32),
           child: Row(children: [
-            Container(
-              width: 4,
-              height: 18,
-              decoration: BoxDecoration(borderRadius: BorderRadius.circular(2), gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [AppColors.primaryLight, AppColors.primaryDark])),
-            ),
-            const SizedBox(width: 8),
-            Expanded(child: Text(title, style: TextStyle(color: AppColors.textPrimary, fontSize: 15, fontWeight: FontWeight.w600))),
+            Expanded(child: Text(title, style: TextStyle(color: AppColors.textPrimary, fontSize: 16, fontWeight: FontWeight.w700))),
             if (action != null)
               InkWell(
-                borderRadius: BorderRadius.circular(40),
+                borderRadius: BorderRadius.circular(8),
                 onTap: onTap,
-                child: Container(
-                  constraints: const BoxConstraints(minHeight: 40),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
-                  decoration: BoxDecoration(
-                    gradient: Gradients.tint(AppColors.primary),
-                    borderRadius: BorderRadius.circular(40),
-                    border: GradientBoxBorder(gradient: Gradients.ring(), width: 1.2),
-                  ),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Text(action!, style: TextStyle(color: AppColors.primary, fontSize: 12, fontWeight: FontWeight.w600)),
-                    const SizedBox(width: 2),
-                    Icon(Icons.arrow_forward_rounded, color: AppColors.primary, size: 14),
-                  ]),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+                  child: Text(action!, style: TextStyle(color: AppColors.primary, fontSize: 12, fontWeight: FontWeight.w600)),
                 ),
               ),
           ]),
@@ -341,12 +356,15 @@ class _RecentRow extends StatelessWidget {
     final r = leafRadius(big: 24, small: 8);
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
-      child: GradientBorderBox(
+      child: Pressable(
+        onTap: () => AppNav.open(Routes.cashflow),
+        scale: 0.98,
+        child: GradientBorderBox(
         radius: r,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           child: Row(children: [
-            IconBadge(isIncome ? Icons.south_west_rounded : Icons.north_east_rounded, color: isIncome ? AppColors.xpGreen : AppColors.danger, size: 40, radius: 20),
+            IconBadge(isIncome ? Icons.south_west_rounded : Icons.north_east_rounded, color: isIncome ? AppColors.xpGreen : AppColors.danger, size: 42, radius: 12),
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -355,9 +373,10 @@ class _RecentRow extends StatelessWidget {
               ]),
             ),
             Text(hidden ? 'Rp •••' : '${isIncome ? '+' : '-'} Rp ${idrGroup(tx.amount)}',
-                style: TextStyle(color: isIncome ? AppColors.xpGreen : AppColors.textPrimary, fontWeight: FontWeight.w600, fontSize: 13)),
+                style: TextStyle(color: isIncome ? AppColors.xpGreen : AppColors.danger, fontWeight: FontWeight.w700, fontSize: 13)),
           ]),
         ),
+      ),
       ),
     );
   }
@@ -446,26 +465,17 @@ class _MoreSheet extends StatelessWidget {
       );
 }
 
-/// Money as a game resource chip in the HUD.
-class _ResourceChip extends StatelessWidget {
-  final String icon;
-  final String value;
+/// Small stat cell under the balance card (MASUK / KELUAR / SELISIH).
+class _StatCell extends StatelessWidget {
   final String label;
-  const _ResourceChip(this.icon, this.value, this.label);
+  final String value;
+  final Color color;
+  const _StatCell(this.label, this.value, this.color);
 
   @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-        decoration: BoxDecoration(color: Colors.white.al(0.08), borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.white.al(0.14))),
-        child: Row(children: [
-          Text(icon, style: const TextStyle(fontSize: 12)),
-          const SizedBox(width: 4),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: HeaderColors.text, fontSize: 12, fontWeight: FontWeight.w700)),
-              Text(label, style: const TextStyle(color: HeaderColors.textMuted, fontSize: 11)),
-            ]),
-          ),
-        ]),
-      );
+  Widget build(BuildContext context) => Column(mainAxisSize: MainAxisSize.min, children: [
+        Text(label, style: TextStyle(color: color, fontSize: 9, fontWeight: FontWeight.w700, letterSpacing: 0.6)),
+        const SizedBox(height: 2),
+        Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFF14171F), fontSize: 13, fontWeight: FontWeight.w700)),
+      ]);
 }

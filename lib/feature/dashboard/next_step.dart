@@ -55,7 +55,7 @@ class NextStepCard extends StatelessWidget {
       if (step != null) ...[
         AppCard(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('LANGKAH BERIKUTNYA', style: TextStyle(color: AppColors.textSecondary, fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 1.4)),
+            Text('Langkah berikutnya', style: TextStyle(color: AppColors.textSecondary, fontSize: 12, fontWeight: FontWeight.w600)),
             const SizedBox(height: 6),
             Text(step.title, style: TextStyle(color: AppColors.textPrimary, fontSize: 18, fontWeight: FontWeight.w700)),
             Text(step.body, style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
@@ -71,7 +71,7 @@ class NextStepCard extends StatelessWidget {
         ),
         const SizedBox(height: 8),
       ],
-      if (step?.toLesson != true) TonalButton('📚 Belajar 1 materi singkat', onPressed: () => AppNav.open(Routes.learning)),
+      if (step?.toLesson != true) TonalButton('Belajar 1 materi singkat', onPressed: () => AppNav.open(Routes.learning)),
     ]);
   }
 }

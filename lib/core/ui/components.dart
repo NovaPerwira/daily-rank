@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoAlertDialog, CupertinoDialogAction, CupertinoIcons, showCupertinoDialog;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -14,6 +15,68 @@ const Curve easeOutBack = Cubic(0.34, 1.56, 0.64, 1);
 List<BoxShadow> glow(Color color, double radius, {Offset offset = Offset.zero}) {
   if (color.a <= 0) return const [];
   return [BoxShadow(color: color, blurRadius: radius, offset: offset)];
+}
+
+
+/// iOS-style press feedback: shrinks slightly and dims while held, light haptic on tap.
+class Pressable extends StatefulWidget {
+  final Widget child;
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+  final double scale;
+  final bool haptic;
+  const Pressable({super.key, required this.child, this.onTap, this.onLongPress, this.scale = 0.96, this.haptic = true});
+
+  @override
+  State<Pressable> createState() => _PressableState();
+}
+
+class _PressableState extends State<Pressable> {
+  bool _down = false;
+
+  void _set(bool v) {
+    if (_down != v && mounted) setState(() => _down = v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = widget.onTap != null || widget.onLongPress != null;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapDown: enabled ? (_) => _set(true) : null,
+      onTapCancel: enabled ? () => _set(false) : null,
+      onTapUp: enabled ? (_) => _set(false) : null,
+      onTap: widget.onTap == null
+          ? null
+          : () {
+              if (widget.haptic) HapticFeedback.selectionClick();
+              widget.onTap!();
+            },
+      onLongPress: widget.onLongPress,
+      child: AnimatedScale(
+        scale: _down ? widget.scale : 1,
+        duration: const Duration(milliseconds: 120),
+        curve: Curves.easeOut,
+        child: AnimatedOpacity(opacity: _down ? 0.85 : 1, duration: const Duration(milliseconds: 120), child: widget.child),
+      ),
+    );
+  }
+}
+
+/// Count-up number: animates from the previous value to the new one.
+class AnimatedCount extends StatelessWidget {
+  final double value;
+  final String Function(double) format;
+  final TextStyle style;
+  const AnimatedCount({super.key, required this.value, required this.format, required this.style});
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: value),
+        duration: const Duration(milliseconds: 900),
+        curve: Curves.easeOutCubic,
+        builder: (_, v, _) => Text(format(v), maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
+      );
 }
 
 /// Rounded container with fill + border, the most common decoration in the app.
@@ -33,12 +96,12 @@ class AppCard extends StatelessWidget {
   const AppCard({
     super.key,
     required this.child,
-    this.radius = 24,
+    this.radius = 16,
     this.color,
     this.gradient,
     this.border,
     this.noBorder = false,
-    this.borderWidth = 1.2,
+    this.borderWidth = 1,
     this.padding = const EdgeInsets.all(16),
     this.margin,
     this.onTap,
@@ -54,18 +117,10 @@ class AppCard extends StatelessWidget {
       gradient: g,
       borderRadius: r,
       border: noBorder ? null : Border.all(color: border ?? AppColors.cardBorder, width: borderWidth),
-      boxShadow: shadows,
+      boxShadow: shadows ?? softShadow(),
     );
     Widget w = Container(decoration: deco, padding: padding, child: child);
-    if (onTap != null) {
-      w = Material(
-        color: Colors.transparent,
-        child: Ink(
-          decoration: deco,
-          child: InkWell(borderRadius: r, onTap: onTap, child: Padding(padding: padding, child: child)),
-        ),
-      );
-    }
+    if (onTap != null) w = Pressable(onTap: onTap, scale: 0.98, child: w);
     if (margin != null) w = Padding(padding: margin!, child: w);
     return w;
   }
@@ -77,7 +132,7 @@ class SectionLabel extends StatelessWidget {
   final double fontSize;
   final double letterSpacing;
   final FontWeight weight;
-  const SectionLabel(this.text, {super.key, this.color, this.fontSize = 11, this.letterSpacing = 2, this.weight = FontWeight.w700});
+  const SectionLabel(this.text, {super.key, this.color, this.fontSize = 12, this.letterSpacing = 0.4, this.weight = FontWeight.w600});
 
   @override
   Widget build(BuildContext context) => Text(
@@ -96,11 +151,9 @@ class AccentHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Row(children: [
-        Container(width: 4, height: 18, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(2))),
-        const SizedBox(width: 10),
         Expanded(
           child: Text(title,
-              style: TextStyle(color: AppColors.textPrimary, fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: letterSpacing)),
+              style: TextStyle(color: AppColors.textPrimary, fontSize: 16, fontWeight: FontWeight.w700)),
         ),
         if (trailing != null) trailing!,
       ]);
@@ -156,8 +209,8 @@ class AppProgressBar extends StatelessWidget {
                   child: Container(
                     decoration: BoxDecoration(
                       borderRadius: r,
-                      boxShadow: glowColor == null ? null : glow(glowColor!, height),
-                      gradient: LinearGradient(colors: gradient ?? [Color.lerp(c, Colors.white, 0.35)!, c]),
+                      color: gradient == null ? c : null,
+                      gradient: gradient == null ? null : LinearGradient(colors: gradient!),
                     ),
                   ),
                 ),
@@ -190,8 +243,8 @@ class PrimaryButton extends StatelessWidget {
     this.loading = false,
     this.color,
     this.contentColor,
-    this.height = 52,
-    this.radius = 30,
+    this.height = 50,
+    this.radius = 10,
     this.fontSize = 16,
     this.letterSpacing,
     this.leading,
@@ -208,22 +261,20 @@ class PrimaryButton extends StatelessWidget {
         ? LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color.lerp(c, Colors.white, 0.10)!, c, Color.lerp(c, Colors.black, 0.06)!],
+            colors: [c, c],
           )
         : LinearGradient(colors: [AppColors.fill, AppColors.fill]);
     final canTap = enabled && !loading && onPressed != null;
-    final btn = Material(
-      color: Colors.transparent,
-      child: Ink(
+    final btn = Pressable(
+      onTap: canTap ? onPressed : null,
+      scale: 0.97,
+      child: Container(
         decoration: BoxDecoration(
           gradient: fill,
           borderRadius: shape,
-          border: Border.all(color: active ? Colors.white.al(0.25) : AppColors.cardBorder),
+          border: active ? null : Border.all(color: AppColors.cardBorder),
         ),
-        child: InkWell(
-          borderRadius: shape,
-          onTap: canTap ? onPressed : null,
-          child: ConstrainedBox(
+        child: ConstrainedBox(
             constraints: BoxConstraints(minHeight: height),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -248,7 +299,6 @@ class PrimaryButton extends StatelessWidget {
               ),
             ),
           ),
-        ),
       ),
     );
     return expand ? SizedBox(width: double.infinity, child: btn) : btn;
@@ -268,30 +318,21 @@ class TonalButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = color ?? AppColors.primary;
-    final shape = BorderRadius.circular(30);
-    final btn = Material(
-      color: Colors.transparent,
-      child: Ink(
-        decoration: BoxDecoration(color: c.al(0.10), borderRadius: shape, border: Border.all(color: c.al(0.45), width: 1.3)),
-        child: InkWell(
-          borderRadius: shape,
-          onTap: enabled ? onPressed : null,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 50),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Center(
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  if (leading != null) ...[IconTheme(data: IconThemeData(color: c), child: leading!), const SizedBox(width: 8)],
-                  Flexible(
-                    child: Text(text,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: enabled ? c : AppColors.textMuted, fontSize: 16, fontWeight: FontWeight.w600)),
-                  ),
-                ]),
-              ),
+    final shape = BorderRadius.circular(12);
+    final btn = Pressable(
+      onTap: enabled ? onPressed : null,
+      scale: 0.97,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 50),
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        decoration: BoxDecoration(color: c.al(0.12), borderRadius: shape),
+        child: Center(
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (leading != null) ...[IconTheme(data: IconThemeData(color: c), child: leading!), const SizedBox(width: 8)],
+            Flexible(
+              child: Text(text, textAlign: TextAlign.center, style: TextStyle(color: enabled ? c : AppColors.textMuted, fontSize: 16, fontWeight: FontWeight.w600)),
             ),
-          ),
+          ]),
         ),
       ),
     );
@@ -383,7 +424,7 @@ class AppTextField extends StatelessWidget {
     this.obscure = false,
     this.focusColor,
     this.containerColor,
-    this.radius = 20,
+    this.radius = 12,
     this.isError = false,
     this.supportingText,
     this.enabled = true,
@@ -400,7 +441,7 @@ class AppTextField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final focus = focusColor ?? AppColors.primary;
-    final container = containerColor ?? AppColors.card;
+    final container = containerColor ?? (AppColors.palette.isDark ? AppColors.card : const Color(0xFFF6F6FC));
     OutlineInputBorder b(Color c, [double w = 1.2]) =>
         OutlineInputBorder(borderRadius: BorderRadius.circular(radius), borderSide: BorderSide(color: c, width: w));
     return TextFormField(
@@ -440,9 +481,9 @@ class AppTextField extends StatelessWidget {
         counterText: '',
         labelStyle: TextStyle(color: AppColors.textSecondary),
         floatingLabelStyle: TextStyle(color: focus),
-        enabledBorder: b(AppColors.cardBorder),
-        disabledBorder: b(AppColors.cardBorder),
-        focusedBorder: b(focus, 1.6),
+        enabledBorder: b(Colors.transparent),
+        disabledBorder: b(Colors.transparent),
+        focusedBorder: b(focus, 1.4),
         errorBorder: b(AppColors.danger),
         focusedErrorBorder: b(AppColors.danger, 1.6),
       ),
@@ -478,7 +519,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
           : IconButton(
               tooltip: 'Kembali',
               onPressed: onBack,
-              icon: Icon(Icons.arrow_back_ios_new_rounded, color: AppColors.primary, size: 20),
+              icon: Icon(CupertinoIcons.back, color: AppColors.primary, size: 26),
             ),
       title: titleContent ?? Text(title, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
       actions: actions,
@@ -630,7 +671,7 @@ class IconBadge extends StatelessWidget {
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(gradient: Gradients.tint(c), borderRadius: r, border: Border.all(color: c.al(0.3))),
+      decoration: BoxDecoration(color: c.al(0.10), borderRadius: r),
       child: Icon(icon, color: c, size: iconSize),
     );
   }
@@ -644,14 +685,16 @@ class AppSwitch extends StatelessWidget {
   const AppSwitch({super.key, required this.value, required this.onChanged, this.activeColor});
 
   @override
-  Widget build(BuildContext context) => Switch(
+  Widget build(BuildContext context) => Switch.adaptive(
         value: value,
-        onChanged: onChanged,
-        activeTrackColor: activeColor ?? AppColors.primary,
+        onChanged: onChanged == null
+            ? null
+            : (v) {
+                HapticFeedback.selectionClick();
+                onChanged!(v);
+              },
+        activeTrackColor: activeColor ?? AppColors.xpGreen,
         activeThumbColor: Colors.white,
-        inactiveTrackColor: AppColors.fill,
-        inactiveThumbColor: AppColors.palette.isDark ? AppColors.textMuted : Colors.white,
-        trackOutlineColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? Colors.transparent : AppColors.cardBorder),
       );
 }
 
@@ -666,56 +709,61 @@ class SegmentedPills<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final idx = options.indexOf(selected).clamp(0, options.length - 1);
     return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: AppColors.fill,
-        borderRadius: BorderRadius.circular(30),
-        border: Border.all(color: AppColors.cardBorder, width: 1.2),
-      ),
-      child: Row(children: [
-        for (final o in options)
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 2),
-              child: Semantics(
-                selected: o == selected,
-                button: true,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => onSelect(o),
-                  child: Container(
-                    constraints: const BoxConstraints(minHeight: 40),
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-                    decoration: BoxDecoration(
-                      gradient: o == selected ? Gradients.card : null,
-                      borderRadius: BorderRadius.circular(26),
-                      border: Border.all(color: o == selected ? AppColors.primary.al(0.6) : Colors.transparent, width: 1.2),
-                    ),
-                    child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      if (icon != null) ...[
-                        Icon(icon!(o), size: 16, color: o == selected ? AppColors.primary : AppColors.textMuted),
-                        const SizedBox(width: 6),
-                      ],
-                      Flexible(
-                        child: Text(
-                          label(o),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: o == selected ? AppColors.primary : AppColors.textSecondary,
-                            fontSize: 13,
-                            fontWeight: o == selected ? FontWeight.w700 : FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                    ]),
-                  ),
-                ),
+      height: 40,
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(color: AppColors.fill, borderRadius: BorderRadius.circular(11)),
+      child: LayoutBuilder(builder: (context, c) {
+        final w = c.maxWidth / options.length;
+        return Stack(children: [
+          AnimatedPositioned(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            left: idx * w,
+            top: 0,
+            bottom: 0,
+            width: w,
+            child: Container(
+              decoration: BoxDecoration(
+                color: AppColors.palette.isDark ? AppColors.card : Colors.white,
+                borderRadius: BorderRadius.circular(9),
+                boxShadow: [BoxShadow(color: Colors.black.al(0.10), blurRadius: 6, offset: const Offset(0, 2))],
               ),
             ),
           ),
-      ]),
+          Row(children: [
+            for (final o in options)
+              Expanded(
+                child: Semantics(
+                  selected: o == selected,
+                  button: true,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      onSelect(o);
+                    },
+                    child: Center(
+                      child: Row(mainAxisAlignment: MainAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
+                        if (icon != null) ...[
+                          Icon(icon!(o), size: 16, color: o == selected ? AppColors.textPrimary : AppColors.textMuted),
+                          const SizedBox(width: 5),
+                        ],
+                        Flexible(
+                          child: Text(label(o),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(color: o == selected ? AppColors.textPrimary : AppColors.textSecondary, fontSize: 13, fontWeight: o == selected ? FontWeight.w600 : FontWeight.w500)),
+                        ),
+                      ]),
+                    ),
+                  ),
+                ),
+              ),
+          ]),
+        ]);
+      }),
     );
   }
 }
@@ -798,7 +846,8 @@ Future<T?> showAppSheet<T>(
     isDismissible: dismissible,
     useSafeArea: true,
     backgroundColor: backgroundColor ?? AppColors.card,
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+    showDragHandle: true,
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
     builder: (ctx) => Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
       child: builder(ctx),
@@ -815,17 +864,14 @@ Future<bool> confirmDialog(
   String cancelLabel = 'Batal',
   bool destructive = false,
 }) async {
-  final r = await showDialog<bool>(
+  final r = await showCupertinoDialog<bool>(
     context: context,
-    builder: (ctx) => AlertDialog(
-      backgroundColor: AppColors.card,
-      title: Text(title, style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.w700)),
-      content: Text(message, style: TextStyle(color: AppColors.textSecondary)),
+    builder: (ctx) => CupertinoAlertDialog(
+      title: Text(title),
+      content: Padding(padding: const EdgeInsets.only(top: 6), child: Text(message)),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(cancelLabel, style: TextStyle(color: AppColors.textSecondary))),
-        TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(confirmLabel, style: TextStyle(color: destructive ? AppColors.danger : AppColors.primary, fontWeight: FontWeight.w700))),
+        CupertinoDialogAction(onPressed: () => Navigator.pop(ctx, false), child: Text(cancelLabel)),
+        CupertinoDialogAction(isDestructiveAction: destructive, isDefaultAction: !destructive, onPressed: () => Navigator.pop(ctx, true), child: Text(confirmLabel)),
       ],
     ),
   );
