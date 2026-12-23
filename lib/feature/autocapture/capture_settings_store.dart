@@ -107,6 +107,15 @@ class AutoCaptureSettingsStore extends ChangeNotifier {
       _update((s) => s.copyWith(sources: {...s.sources, source}));
   Future<bool> removeSource(CaptureSourceCategory source) =>
       _update((s) => s.copyWith(sources: {...s.sources}..remove(source)));
+  Future<bool> setApps(Set<String> apps) =>
+      _update((s) => s.copyWith(apps: apps));
+  Future<bool> setApp(String packageName, bool allowed) => _update(
+    (s) => s.copyWith(
+      apps: allowed
+          ? {...s.apps, packageName}
+          : ({...s.apps}..remove(packageName)),
+    ),
+  );
 
   /// Restores the defaults (still persisted, so an unusable stored value gets replaced).
   Future<bool> resetToDefaults() =>

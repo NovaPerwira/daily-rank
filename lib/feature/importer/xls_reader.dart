@@ -17,7 +17,9 @@ class XlsReader {
 
   static Uint8List _workbookStream(Uint8List b) {
     final bd = ByteData.sublistView(b);
-    if (b.length < 512 || bd.getUint32(0, Endian.little) != 0xE011CFD0 || bd.getUint32(4, Endian.little) != 0xE11AB1A1) {
+    if (b.length < 512 ||
+        bd.getUint32(0, Endian.little) != 0xE011CFD0 ||
+        bd.getUint32(4, Endian.little) != 0xE11AB1A1) {
       throw ArgumentError('Bukan file Excel .xls yang valid');
     }
     final sectorSize = 1 << bd.getInt16(0x1E, Endian.little);
@@ -29,7 +31,9 @@ class XlsReader {
     final difatCount = bd.getInt32(0x48, Endian.little);
 
     int offset(int sector) => (sector + 1) * sectorSize;
-    int intAt(int pos) => (pos >= 0 && pos + 4 <= b.length) ? bd.getInt32(pos, Endian.little) : -1;
+    int intAt(int pos) => (pos >= 0 && pos + 4 <= b.length)
+        ? bd.getInt32(pos, Endian.little)
+        : -1;
 
     // FAT sector list from the header DIFAT (109 entries) plus DIFAT sectors.
     final fatSectors = <int>[];
@@ -84,9 +88,18 @@ class XlsReader {
       for (var k = 0; k + 1 < math.max(0, nameLen - 2); k += 2) {
         units.add(dir[base + k] | (dir[base + k + 1] << 8));
       }
-      entries.add(_Entry(String.fromCharCodes(units), dir[base + 0x42], db.getInt32(base + 0x74, Endian.little), db.getUint32(base + 0x78, Endian.little)));
+      entries.add(
+        _Entry(
+          String.fromCharCodes(units),
+          dir[base + 0x42],
+          db.getInt32(base + 0x74, Endian.little),
+          db.getUint32(base + 0x78, Endian.little),
+        ),
+      );
     }
-    final wb = entries.where((e) => e.type == 2 && (e.name == 'Workbook' || e.name == 'Book')).firstOrNull;
+    final wb = entries
+        .where((e) => e.type == 2 && (e.name == 'Workbook' || e.name == 'Book'))
+        .firstOrNull;
     if (wb == null) throw ArgumentError('File .xls tidak berisi data workbook');
     if (wb.size >= miniCutoff) return readChain(wb.start, wb.size);
 
@@ -95,7 +108,10 @@ class XlsReader {
     final ministream = readChain(root.start, root.size);
     final miniFatBytes = readChain(firstMiniFat, 1 << 40);
     final mf = ByteData.sublistView(miniFatBytes);
-    final miniFat = List<int>.generate(miniFatBytes.length ~/ 4, (i) => mf.getInt32(i * 4, Endian.little));
+    final miniFat = List<int>.generate(
+      miniFatBytes.length ~/ 4,
+      (i) => mf.getInt32(i * 4, Endian.little),
+    );
     final out = BytesBuilder();
     var s = wb.start;
     var guard = 0;
@@ -125,8 +141,10 @@ class XlsReader {
   }
 
   static int _u16(Uint8List d, int o) => d[o] | (d[o + 1] << 8);
-  static int _i32(Uint8List d, int o) => ByteData.sublistView(d, o, o + 4).getInt32(0, Endian.little);
-  static double _f64(Uint8List d, int o) => ByteData.sublistView(d, o, o + 8).getFloat64(0, Endian.little);
+  static int _i32(Uint8List d, int o) =>
+      ByteData.sublistView(d, o, o + 4).getInt32(0, Endian.little);
+  static double _f64(Uint8List d, int o) =>
+      ByteData.sublistView(d, o, o + 8).getFloat64(0, Endian.little);
 
   static double _rk(int v) {
     double raw;
@@ -142,9 +160,12 @@ class XlsReader {
     return v & 1 != 0 ? raw / 100 : raw;
   }
 
-  static String _num(double v) => (v == v.roundToDouble() && v.abs() < 1e15) ? v.toInt().toString() : v.toString();
+  static String _num(double v) => (v == v.roundToDouble() && v.abs() < 1e15)
+      ? v.toInt().toString()
+      : v.toString();
 
-  static String _latin1(Uint8List d, int o, int n) => latin1.decode(Uint8List.sublistView(d, o, o + n));
+  static String _latin1(Uint8List d, int o, int n) =>
+      latin1.decode(Uint8List.sublistView(d, o, o + n));
 
   static String _utf16le(Uint8List d, int o, int n) {
     final units = <int>[];
@@ -200,7 +221,9 @@ class XlsReader {
         final wide = flags & 0x01 != 0;
         final avail = (cur().length - pos) ~/ (wide ? 2 : 1);
         final take = math.min(remaining, avail);
-        sb.write(wide ? _utf16le(cur(), pos, take * 2) : _latin1(cur(), pos, take));
+        sb.write(
+          wide ? _utf16le(cur(), pos, take * 2) : _latin1(cur(), pos, take),
+        );
         pos += take * (wide ? 2 : 1);
         remaining -= take;
       }
@@ -254,12 +277,17 @@ class XlsReader {
         case 0x00FD:
           if (d.length >= 10) {
             final idx = _i32(d, 6);
-            put(_u16(d, 0), _u16(d, 2), (idx >= 0 && idx < strings.length) ? strings[idx] : '');
+            put(
+              _u16(d, 0),
+              _u16(d, 2),
+              (idx >= 0 && idx < strings.length) ? strings[idx] : '',
+            );
           }
         case 0x0203:
           if (d.length >= 14) put(_u16(d, 0), _u16(d, 2), _num(_f64(d, 6)));
         case 0x027E:
-          if (d.length >= 10) put(_u16(d, 0), _u16(d, 2), _num(_rk(_i32(d, 6))));
+          if (d.length >= 10)
+            put(_u16(d, 0), _u16(d, 2), _num(_rk(_i32(d, 6))));
         case 0x00BD:
           if (d.length >= 6) {
             final row = _u16(d, 0);
@@ -273,7 +301,9 @@ class XlsReader {
           if (d.length >= 9) {
             final cch = _u16(d, 6);
             final wide = d[8] & 1 != 0;
-            final text = wide ? _utf16le(d, 9, math.min(cch * 2, d.length - 9)) : _latin1(d, 9, math.min(cch, d.length - 9));
+            final text = wide
+                ? _utf16le(d, 9, math.min(cch * 2, d.length - 9))
+                : _latin1(d, 9, math.min(cch, d.length - 9));
             put(_u16(d, 0), _u16(d, 2), text);
           }
         case 0x0006:
@@ -281,7 +311,8 @@ class XlsReader {
             final row = _u16(d, 0);
             final col = _u16(d, 2);
             if (d[12] == 0xff && d[13] == 0xff) {
-              if (d[6] == 0) pendingFormula = (row, col); // string result follows in STRING
+              if (d[6] == 0)
+                pendingFormula = (row, col); // string result follows in STRING
             } else {
               put(row, col, _num(_f64(d, 6)));
             }
@@ -292,7 +323,13 @@ class XlsReader {
             if (d.length >= 3) {
               final cch = _u16(d, 0);
               final wide = d[2] & 1 != 0;
-              put(pf.$1, pf.$2, wide ? _utf16le(d, 3, math.min(cch * 2, d.length - 3)) : _latin1(d, 3, math.min(cch, d.length - 3)));
+              put(
+                pf.$1,
+                pf.$2,
+                wide
+                    ? _utf16le(d, 3, math.min(cch * 2, d.length - 3))
+                    : _latin1(d, 3, math.min(cch, d.length - 3)),
+              );
             }
             pendingFormula = null;
           }

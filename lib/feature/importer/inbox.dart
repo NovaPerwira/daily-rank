@@ -18,7 +18,8 @@ class InboxItem {
   final InboxStatus status;
   const InboxItem(this.tx, this.status);
 
-  InboxItem copyWith({InboxStatus? status}) => InboxItem(tx, status ?? this.status);
+  InboxItem copyWith({InboxStatus? status}) =>
+      InboxItem(tx, status ?? this.status);
 }
 
 // ── Codec ───────────────────────────────────────────────────────────────────
@@ -27,27 +28,27 @@ class InboxCodec {
   InboxCodec._();
 
   static Map<String, dynamic> toMap(ImportedTx t) => {
-        'id': t.id,
-        'line': t.line,
-        'raw': t.raw,
-        'date': t.date == null ? null : Dates.iso(t.date!),
-        'time': t.time?.toString(),
-        'description': t.description,
-        'merchant': t.merchant,
-        'amount': t.amount?.toString(),
-        'direction': t.direction,
-        'kind': t.kind.name,
-        'category': t.category,
-        'account': t.account,
-        'currency': t.currency,
-        'reference': t.reference,
-        'sourceFile': t.sourceFile,
-        'batchId': t.batchId,
-        'confidence': t.confidence,
-        'needsReview': t.needsReview,
-        'reasons': t.reasons,
-        'duplicateOf': t.duplicateOf,
-      };
+    'id': t.id,
+    'line': t.line,
+    'raw': t.raw,
+    'date': t.date == null ? null : Dates.iso(t.date!),
+    'time': t.time?.toString(),
+    'description': t.description,
+    'merchant': t.merchant,
+    'amount': t.amount?.toString(),
+    'direction': t.direction,
+    'kind': t.kind.name,
+    'category': t.category,
+    'account': t.account,
+    'currency': t.currency,
+    'reference': t.reference,
+    'sourceFile': t.sourceFile,
+    'batchId': t.batchId,
+    'confidence': t.confidence,
+    'needsReview': t.needsReview,
+    'reasons': t.reasons,
+    'duplicateOf': t.duplicateOf,
+  };
 
   static ImportedTx fromJson(Json o) {
     String? s(String k) {
@@ -65,7 +66,10 @@ class InboxCodec {
       merchant: s('merchant'),
       amount: double.tryParse(s('amount') ?? ''),
       direction: double.tryParse(s('direction') ?? '')?.toInt() ?? 0,
-      kind: TxKind.values.firstWhere((e) => e.name == s('kind'), orElse: () => TxKind.unknown),
+      kind: TxKind.values.firstWhere(
+        (e) => e.name == s('kind'),
+        orElse: () => TxKind.unknown,
+      ),
       category: s('category') ?? 'Lainnya',
       account: s('account'),
       currency: s('currency') ?? 'IDR',
@@ -74,7 +78,9 @@ class InboxCodec {
       batchId: s('batchId') ?? '',
       confidence: double.tryParse(s('confidence') ?? '') ?? 0.0,
       needsReview: s('needsReview') != 'false',
-      reasons: (o['reasons'] as List? ?? const []).map((e) => e.toString()).toList(),
+      reasons: (o['reasons'] as List? ?? const [])
+          .map((e) => e.toString())
+          .toList(),
       duplicateOf: s('duplicateOf'),
       include: false,
     );
@@ -105,10 +111,13 @@ class InboxStore extends ChangeNotifier {
   List<InboxItem> items = const [];
   String? _loadedFor;
 
-  int get pendingCount => items.where((i) => i.status != InboxStatus.discarded).length;
-  int get pendingOnly => items.where((i) => i.status == InboxStatus.pending).length;
+  int get pendingCount =>
+      items.where((i) => i.status != InboxStatus.discarded).length;
+  int get pendingOnly =>
+      items.where((i) => i.status == InboxStatus.pending).length;
 
-  static String _key() => 'transaction_inbox_v1:${AccountScope.user ?? 'guest'}';
+  static String _key() =>
+      'transaction_inbox_v1:${AccountScope.user ?? 'guest'}';
 
   void _set(List<InboxItem> v) {
     items = v;
@@ -116,13 +125,29 @@ class InboxStore extends ChangeNotifier {
   }
 
   void _saveLocal() {
-    Prefs.setString(_key(), jsonEncode(items.where((i) => i.status != InboxStatus.discarded).map((i) => {...InboxCodec.toMap(i.tx), 'status': i.status.name}).toList()));
+    Prefs.setString(
+      _key(),
+      jsonEncode(
+        items
+            .where((i) => i.status != InboxStatus.discarded)
+            .map((i) => {...InboxCodec.toMap(i.tx), 'status': i.status.name})
+            .toList(),
+      ),
+    );
   }
 
   List<InboxItem> _loadLocal() {
     try {
       return jsonObjects(jsonDecode(Prefs.getString(_key()) ?? '[]'))
-          .map((o) => InboxItem(InboxCodec.fromJson(o), InboxStatus.values.firstWhere((e) => e.name == o.str('status'), orElse: () => InboxStatus.pending)))
+          .map(
+            (o) => InboxItem(
+              InboxCodec.fromJson(o),
+              InboxStatus.values.firstWhere(
+                (e) => e.name == o.str('status'),
+                orElse: () => InboxStatus.pending,
+              ),
+            ),
+          )
           .toList();
     } catch (_) {
       return const [];
@@ -137,10 +162,24 @@ class InboxStore extends ChangeNotifier {
       _set(_loadLocal());
     }
     try {
-      final rows = jsonObjects(await Supa.client.from('transaction_inbox').select().neq('status', 'discarded'));
+      final rows = jsonObjects(
+        await Supa.client
+            .from('transaction_inbox')
+            .select()
+            .neq('status', 'discarded'),
+      );
       final server = rows
-          .map((r) => InboxItem(InboxCodec.fromJson(Map<String, dynamic>.from(r['payload'] as Map)),
-              InboxStatus.values.firstWhere((e) => e.name == r.str('status'), orElse: () => InboxStatus.pending)))
+          .map(
+            (r) => InboxItem(
+              InboxCodec.fromJson(
+                Map<String, dynamic>.from(r['payload'] as Map),
+              ),
+              InboxStatus.values.firstWhere(
+                (e) => e.name == r.str('status'),
+                orElse: () => InboxStatus.pending,
+              ),
+            ),
+          )
           .toList();
       // Keep device-only rows that never reached the server.
       final serverIds = server.map((i) => i.tx.id).toSet();
@@ -152,7 +191,10 @@ class InboxStore extends ChangeNotifier {
   }
 
   /// Adds rows (status pending unless given); existing ids are updated, not duplicated.
-  Future<void> put(List<ImportedTx> txs, {InboxStatus status = InboxStatus.pending}) async {
+  Future<void> put(
+    List<ImportedTx> txs, {
+    InboxStatus status = InboxStatus.pending,
+  }) async {
     if (txs.isEmpty) return;
     final byId = {for (final i in items) i.tx.id: i};
     for (final t in txs) {
@@ -172,9 +214,11 @@ class InboxStore extends ChangeNotifier {
             'status': status.name,
             'payload': InboxCodec.toMap(t),
             'raw': t.raw.length > 1000 ? t.raw.substring(0, 1000) : t.raw,
-            'source_file': t.sourceFile.length > 200 ? t.sourceFile.substring(0, 200) : t.sourceFile,
+            'source_file': t.sourceFile.length > 200
+                ? t.sourceFile.substring(0, 200)
+                : t.sourceFile,
             'reasons': t.reasons,
-          }
+          },
       ], onConflict: 'id');
     } catch (e) {
       debugPrint('InboxStore: inbox sync skipped: $e');
@@ -184,12 +228,21 @@ class InboxStore extends ChangeNotifier {
   Future<void> setStatus(Iterable<String> ids, InboxStatus status) async {
     final set = ids.toSet();
     if (set.isEmpty) return;
-    _set(status == InboxStatus.discarded
-        ? items.where((i) => !set.contains(i.tx.id)).toList()
-        : items.map((i) => set.contains(i.tx.id) ? i.copyWith(status: status) : i).toList());
+    _set(
+      status == InboxStatus.discarded
+          ? items.where((i) => !set.contains(i.tx.id)).toList()
+          : items
+                .map(
+                  (i) => set.contains(i.tx.id) ? i.copyWith(status: status) : i,
+                )
+                .toList(),
+    );
     _saveLocal();
     try {
-      await Supa.client.from('transaction_inbox').update({'status': status.name}).inFilter('id', set.toList());
+      await Supa.client
+          .from('transaction_inbox')
+          .update({'status': status.name})
+          .inFilter('id', set.toList());
     } catch (e) {
       debugPrint('InboxStore: inbox status sync skipped: $e');
     }
@@ -202,7 +255,10 @@ class InboxStore extends ChangeNotifier {
     _set(items.where((i) => !set.contains(i.tx.id)).toList());
     _saveLocal();
     try {
-      await Supa.client.from('transaction_inbox').delete().inFilter('id', set.toList());
+      await Supa.client
+          .from('transaction_inbox')
+          .delete()
+          .inFilter('id', set.toList());
     } catch (_) {}
   }
 

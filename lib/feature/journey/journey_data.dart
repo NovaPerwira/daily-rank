@@ -17,7 +17,10 @@ class JourneyData {
   final List<WalletPocket> pockets;
 
   late final MonthSummary month = monthSummary(txs);
-  late final MonthSummary lastMonth = monthSummary(txs, YearMonth.now().minusMonths(1));
+  late final MonthSummary lastMonth = monthSummary(
+    txs,
+    YearMonth.now().minusMonths(1),
+  );
   late final NetWorth netWorthValue = netWorth(state, txs, pockets);
   late final FreedomPlan plan = freedomPlan(
     state.profile,
@@ -33,8 +36,19 @@ class JourneyData {
   late final LevelProgress level = levelFor(xp);
   late final Streak streakInfo = streak(txs, state);
   late final List<Quest> questList = quests(txs, state);
-  late final List<Achievement> achievementList = achievements(txs, state, netWorthValue, streakInfo.days);
+  late final List<Achievement> achievementList = achievements(
+    txs,
+    state,
+    netWorthValue,
+    streakInfo.days,
+  );
   late final List<Phase> phases = roadmap(txs, state, plan);
 
-  JourneyData(this.txs, this.state, this.xp, this.loading, [this.pockets = const []]);
+  JourneyData(
+    this.txs,
+    this.state,
+    this.xp,
+    this.loading, [
+    this.pockets = const [],
+  ]);
 }

@@ -8,13 +8,18 @@ abstract interface class FinanceBackend {
 
 class SupabaseFinanceBackend implements FinanceBackend {
   void _check(String user) {
-    if (Supa.client.auth.currentUser?.id != user) throw StateError('Sesi akun berubah. Masuk kembali.');
+    if (Supa.client.auth.currentUser?.id != user)
+      throw StateError('Sesi akun berubah. Masuk kembali.');
   }
 
   @override
   Future<Map<String, dynamic>?> load(String user) async {
     _check(user);
-    final row = await Supa.client.from('finance_plans').select('data,revision').eq('user_id', user).maybeSingle();
+    final row = await Supa.client
+        .from('finance_plans')
+        .select('data,revision')
+        .eq('user_id', user)
+        .maybeSingle();
     _check(user);
     if (row == null) return null;
     final data = Map<String, dynamic>.from((row['data'] as Map?) ?? {});
@@ -25,10 +30,13 @@ class SupabaseFinanceBackend implements FinanceBackend {
   @override
   Future<void> save(String user, Map<String, dynamic> value) async {
     _check(user);
-    await Supa.client.rpc('save_finance_plan', params: {
-      'p_data': value,
-      'p_revision': (value['revision'] as num?)?.toInt() ?? 0,
-    });
+    await Supa.client.rpc(
+      'save_finance_plan',
+      params: {
+        'p_data': value,
+        'p_revision': (value['revision'] as num?)?.toInt() ?? 0,
+      },
+    );
     _check(user);
   }
 }
@@ -49,7 +57,8 @@ class FinanceData {
   /// Null when no v2 assessment is saved (legacy v1 answers need a retake).
   RiskProfile? get riskProfile {
     final a = answers;
-    if (a.isNotEmpty && (json['assessmentVersion'] as num?)?.toInt() == assessmentVersion) {
+    if (a.isNotEmpty &&
+        (json['assessmentVersion'] as num?)?.toInt() == assessmentVersion) {
       return RiskProfile.fromAnswers(a);
     }
     return null;
@@ -66,7 +75,8 @@ class FinanceRepository {
   final FinanceBackend _backend;
   FinanceData data = FinanceData();
 
-  FinanceRepository(this.user, [FinanceBackend? backend]) : _backend = backend ?? SupabaseFinanceBackend();
+  FinanceRepository(this.user, [FinanceBackend? backend])
+    : _backend = backend ?? SupabaseFinanceBackend();
 
   /// Repository for the currently signed-in account.
   factory FinanceRepository.forCurrentUser() {
@@ -82,14 +92,22 @@ class FinanceRepository {
   Future<void> _save(Map<String, dynamic> changes) async {
     final next = {...data.json, ...changes};
     await _backend.save(user, next);
-    data = FinanceData({...next, 'revision': ((next['revision'] as num?)?.toInt() ?? 0) + 1});
+    data = FinanceData({
+      ...next,
+      'revision': ((next['revision'] as num?)?.toInt() ?? 0) + 1,
+    });
   }
 
   String _nowUtc() => DateTime.now().toUtc().toIso8601String();
 
-  Future<void> importAnswers(String draft, Map<String, String> answers, {required bool replace}) async {
+  Future<void> importAnswers(
+    String draft,
+    Map<String, String> answers, {
+    required bool replace,
+  }) async {
     if (data.json['draftId'] == draft) return;
-    if (data.answers.isNotEmpty && !replace) throw StateError('Konfirmasi ganti personalisasi terlebih dahulu.');
+    if (data.answers.isNotEmpty && !replace)
+      throw StateError('Konfirmasi ganti personalisasi terlebih dahulu.');
     await _save({
       'answers': answers,
       'draftId': draft,
@@ -101,9 +119,20 @@ class FinanceRepository {
     });
   }
 
-  Future<void> setup(String wallet, int? openingBalance, String timezone) async {
-    if (wallet.trim().isEmpty || (openingBalance != null && openingBalance < 0)) throw ArgumentError('Dompet/saldo tidak valid');
-    if (!const ['Asia/Jakarta', 'Asia/Makassar', 'Asia/Jayapura', 'UTC'].contains(timezone)) throw ArgumentError('Zona waktu tidak valid');
+  Future<void> setup(
+    String wallet,
+    int? openingBalance,
+    String timezone,
+  ) async {
+    if (wallet.trim().isEmpty || (openingBalance != null && openingBalance < 0))
+      throw ArgumentError('Dompet/saldo tidak valid');
+    if (!const [
+      'Asia/Jakarta',
+      'Asia/Makassar',
+      'Asia/Jayapura',
+      'UTC',
+    ].contains(timezone))
+      throw ArgumentError('Zona waktu tidak valid');
     await _save({
       'wallet': wallet.trim(),
       'openingBalance': openingBalance,

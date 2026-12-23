@@ -222,6 +222,11 @@ CI blocks merges on failures; no feature is "complete" until its tests pass.
 | D-14 | Brand "Daily Rank" rollout. **Recommendation adopted:** do NOT change the application id (`com.kavushion.liferank`), the Dart package name (`life_rank`), the Kotlin namespace, or the `kavushion://` deep-link scheme (the scheme is registered for Supabase OAuth and wallet callbacks; changing it breaks sign-in until the dashboard redirect URLs and the manifest are updated together). Change only user-visible names to "Daily Rank": Android label (app and listener service), iOS display name, web title/manifest, desktop window titles, in-app text, store listing. This is a separate small change with its own checklist | as stated | **Decided (owner delegated); label change not applied yet** |
 | D-13 | Transport: PostgREST tables and views for reads and simple edits; database RPCs for money-moving writes (idempotent, `security invoker`); Edge Functions only for AI, file import processing, export and deletion. Stable error codes (`DETAIL = E_…`) on every database failure. See `API/API_CONTRACT.md` | as stated | **Decided (owner: "saranmu aja")** |
 | D-12 | iOS parity for notification capture | not possible (platform); iOS gets import/OCR/manual only | Known limit |
+| D-15 | Shared boards (leaderboard) are pulled and cached, never pushed through Realtime; per-user live data may use Realtime scoped by `user_id`. See `scale-and-reliability.md` F-2 | as stated | **Default adopted (2026-11-01)** |
+| D-16 | Totals are server RPCs with `formula_version` (`monthly_cashflow`); clients never sum an unbounded history; legacy rows (`kind is null`) are counted, not guessed | as stated | **Default adopted (2026-11-01)** |
+| D-17 | A `SECURITY DEFINER` function takes no caller-supplied user id, pins `search_path`, and revokes `public, anon` unless there is a written reason (`seed_daily_financial_todos` violated this; fixed in `20261016000000`) | as stated | **Default adopted (2026-11-01)** |
+
+Scale, capacity and the defects found for "thousands of users": `scale-and-reliability.md`. Product strategy: `../blueprint/`.
 
 Known risks tracked here: stale existing docs (C-12), parallel data models (C-11), data volume of backfills,
 Play-store review of notification access, and the absence of any verified bank/broker format.

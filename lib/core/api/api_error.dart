@@ -80,7 +80,11 @@ class ApiError implements Exception {
 
   /// Developer diagnostics only (a SQLSTATE); never shown to users and never carries amounts or notes.
   final String? debug;
-  const ApiError(this.code, [this.debug]);
+
+  /// The raw `E_…` code of a function outside the core ledger (for example the social API), which has no entry in
+  /// [ApiErrorCode]. Null for every error the core API knows. Safe to show to the app, never to the user as text.
+  final String? serverCode;
+  const ApiError(this.code, [this.debug, this.serverCode]);
 
   /// Maps a PostgREST/Postgres error. [details] is the Postgres DETAIL, which carries our stable code.
   /// Constraint names are read from [message] for direct table writes.
@@ -91,6 +95,9 @@ class ApiError implements Exception {
   }) {
     final fromDetail = ApiErrorCode.tryParse(details);
     if (fromDetail != null) return ApiError(fromDetail, code);
+    final extra = details != null && RegExp(r'^E_[A-Z_]+$').hasMatch(details)
+        ? details
+        : null;
 
     final constraint = RegExp(
       r'constraint "([^"]+)"',
@@ -119,7 +126,7 @@ class ApiError implements Exception {
             ? ApiErrorCode.serverError
             : ApiErrorCode.unknown,
     };
-    return ApiError(mapped, code);
+    return ApiError(mapped, code, extra);
   }
 
   /// Names of the constraints on `transactions` that a direct write can trip.

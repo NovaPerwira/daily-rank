@@ -76,6 +76,5 @@ class SiweMessage {
   String get personalSignHex =>
       '0x${utf8.encode(text).map((b) => b.toRadixString(16).padLeft(2, '0')).join()}';
 
-  static String _iso(DateTime t) =>
-      '${t.toIso8601String().split('.').first}Z';
+  static String _iso(DateTime t) => '${t.toIso8601String().split('.').first}Z';
 }

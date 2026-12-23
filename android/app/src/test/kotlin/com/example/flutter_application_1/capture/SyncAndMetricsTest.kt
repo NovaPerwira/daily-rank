@@ -12,7 +12,7 @@ import org.junit.Test
 
 class SyncAndMetricsTest : LedgerTestBase() {
     private fun pipeline() = CapturePipeline(
-        { CaptureSettings(true, SourceCategory.entries.toSet(), CaptureMode.HYBRID) },
+        { CaptureSettings(true, SourceCategory.entries.toSet(), CaptureMode.HYBRID, SyntheticSources.ALL) },
         SyntheticSources.registry, repo, { POCKET }, "com.own.app",
     )
 
@@ -174,7 +174,7 @@ class SyncAndMetricsTest : LedgerTestBase() {
 
     @Test fun featureOffOrBadSettingsRecordNothingAtAll() {
         CapturePipeline({ null }, SyntheticSources.registry, repo, { POCKET }, "x").process(notification())
-        CapturePipeline({ CaptureSettings(false, emptySet(), CaptureMode.HYBRID) }, SyntheticSources.registry, repo, { POCKET }, "x").process(notification())
+        CapturePipeline({ CaptureSettings(false, emptySet(), CaptureMode.HYBRID, SyntheticSources.ALL) }, SyntheticSources.registry, repo, { POCKET }, "x").process(notification())
         assertTrue(repo.metricsSnapshot().isEmpty())
     }
 

@@ -12,7 +12,11 @@ class TransactionReminderSettings {
   final bool enabled;
   final int hour;
   final int minute;
-  const TransactionReminderSettings({required this.enabled, required this.hour, required this.minute});
+  const TransactionReminderSettings({
+    required this.enabled,
+    required this.hour,
+    required this.minute,
+  });
 }
 
 /// Owns the single daily reminder used by the transaction experience.
@@ -26,12 +30,16 @@ class TransactionReminderService {
   static const _minuteKey = 'transaction_reminder_minute';
   static const _route = '/add-transaction';
 
-  final FlutterLocalNotificationsPlugin _notifications = FlutterLocalNotificationsPlugin();
+  final FlutterLocalNotificationsPlugin _notifications =
+      FlutterLocalNotificationsPlugin();
   bool _initialized = false;
   DateTime? _lastRefresh;
 
   bool get isSupported =>
-      !kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS || defaultTargetPlatform == TargetPlatform.macOS);
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS ||
+          defaultTargetPlatform == TargetPlatform.macOS);
 
   Future<void> initialize() async {
     if (_initialized || !isSupported) return;
@@ -41,8 +49,16 @@ class TransactionReminderService {
 
     const settings = InitializationSettings(
       android: AndroidInitializationSettings('@mipmap/ic_launcher'),
-      iOS: DarwinInitializationSettings(requestAlertPermission: false, requestBadgePermission: false, requestSoundPermission: false),
-      macOS: DarwinInitializationSettings(requestAlertPermission: false, requestBadgePermission: false, requestSoundPermission: false),
+      iOS: DarwinInitializationSettings(
+        requestAlertPermission: false,
+        requestBadgePermission: false,
+        requestSoundPermission: false,
+      ),
+      macOS: DarwinInitializationSettings(
+        requestAlertPermission: false,
+        requestBadgePermission: false,
+        requestSoundPermission: false,
+      ),
     );
     await _notifications.initialize(
       settings: settings,
@@ -56,7 +72,10 @@ class TransactionReminderService {
     // Tapped while the app was closed.
     final launch = await _notifications.getNotificationAppLaunchDetails();
     final payload = launch?.notificationResponse?.payload;
-    if (launch?.didNotificationLaunchApp == true && payload != null && payload.isNotEmpty) PendingRoute.route.value = payload;
+    if (launch?.didNotificationLaunchApp == true &&
+        payload != null &&
+        payload.isNotEmpty)
+      PendingRoute.route.value = payload;
 
     final saved = loadSettings();
     if (saved.enabled) {
@@ -65,10 +84,10 @@ class TransactionReminderService {
   }
 
   TransactionReminderSettings loadSettings() => TransactionReminderSettings(
-        enabled: Prefs.getBool(_enabledKey) ?? false,
-        hour: Prefs.getInt(_hourKey) ?? 20,
-        minute: Prefs.getInt(_minuteKey) ?? 0,
-      );
+    enabled: Prefs.getBool(_enabledKey) ?? false,
+    hour: Prefs.getInt(_hourKey) ?? 20,
+    minute: Prefs.getInt(_minuteKey) ?? 0,
+  );
 
   Future<bool> enable({required int hour, required int minute}) async {
     if (!isSupported) return false;
@@ -114,16 +133,54 @@ class TransactionReminderService {
     }
   }
 
+  AndroidFlutterLocalNotificationsPlugin? get _android => _notifications
+      .resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin
+      >();
+
+  /// Whether the reminder fires at the set minute. Android 12+ needs the user-granted "Alarms & reminders"
+  /// permission (denied by default from Android 14); without it the alarm is inexact and can be up to an hour late.
+  Future<bool> canScheduleExact() async {
+    if (!isSupported || defaultTargetPlatform != TargetPlatform.android) {
+      return true;
+    }
+    await initialize();
+    return await _android?.canScheduleExactNotifications() ?? false;
+  }
+
+  /// Opens Android's "Alarms & reminders" page for this app and, on return, re-schedules so the result
+  /// (exact or inexact) applies at once. Returns whether exact alarms are allowed now.
+  Future<bool> requestExact() async {
+    if (await canScheduleExact()) return true;
+    final granted = await _android?.requestExactAlarmsPermission() ?? false;
+    final saved = loadSettings();
+    if (saved.enabled) await _schedule(saved.hour, saved.minute);
+    return granted;
+  }
+
   Future<bool> _requestPermission() async {
     if (defaultTargetPlatform == TargetPlatform.android) {
-      return await _notifications.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.requestNotificationsPermission() ?? true;
+      return await _notifications
+              .resolvePlatformSpecificImplementation<
+                AndroidFlutterLocalNotificationsPlugin
+              >()
+              ?.requestNotificationsPermission() ??
+          true;
     }
     if (defaultTargetPlatform == TargetPlatform.iOS) {
-      return await _notifications.resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>()?.requestPermissions(alert: true, badge: true, sound: true) ??
+      return await _notifications
+              .resolvePlatformSpecificImplementation<
+                IOSFlutterLocalNotificationsPlugin
+              >()
+              ?.requestPermissions(alert: true, badge: true, sound: true) ??
           false;
     }
     if (defaultTargetPlatform == TargetPlatform.macOS) {
-      return await _notifications.resolvePlatformSpecificImplementation<MacOSFlutterLocalNotificationsPlugin>()?.requestPermissions(alert: true, badge: true, sound: true) ??
+      return await _notifications
+              .resolvePlatformSpecificImplementation<
+                MacOSFlutterLocalNotificationsPlugin
+              >()
+              ?.requestPermissions(alert: true, badge: true, sound: true) ??
           false;
     }
     return false;
@@ -132,11 +189,23 @@ class TransactionReminderService {
   Future<void> _schedule(int hour, int minute) async {
     await _notifications.cancel(id: _notificationId);
     final now = tz.TZDateTime.now(tz.local);
-    var next = tz.TZDateTime(tz.local, now.year, now.month, now.day, hour, minute);
+    var next = tz.TZDateTime(
+      tz.local,
+      now.year,
+      now.month,
+      now.day,
+      hour,
+      minute,
+    );
     if (!next.isAfter(now)) next = next.add(const Duration(days: 1));
 
     // A meaningful journey message when there is one; otherwise the plain reminder.
-    final msg = JourneyNotifications.message() ?? ('Catat transaksi hari ini', 'Cukup tulis singkat, misalnya: makan siang 25rb.');
+    final msg =
+        JourneyNotifications.message() ??
+        (
+          'Catat transaksi hari ini',
+          'Cukup tulis singkat, misalnya: makan siang 25rb.',
+        );
 
     await _notifications.zonedSchedule(
       id: _notificationId,
@@ -154,13 +223,20 @@ class TransactionReminderService {
         iOS: DarwinNotificationDetails(),
         macOS: DarwinNotificationDetails(),
       ),
-      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      // Exact only while the user allows it: scheduling an exact alarm without the permission throws.
+      androidScheduleMode: await canScheduleExact()
+          ? AndroidScheduleMode.exactAllowWhileIdle
+          : AndroidScheduleMode.inexactAllowWhileIdle,
       matchDateTimeComponents: DateTimeComponents.time,
       payload: _route,
     );
   }
 
-  void _saveSettings({required bool enabled, required int hour, required int minute}) {
+  void _saveSettings({
+    required bool enabled,
+    required int hour,
+    required int minute,
+  }) {
     Prefs.setBool(_enabledKey, enabled);
     Prefs.setInt(_hourKey, hour);
     Prefs.setInt(_minuteKey, minute);
@@ -176,7 +252,7 @@ class TransactionReminderService {
         7 => 'Asia/Jakarta',
         8 => 'Asia/Makassar',
         9 => 'Asia/Jayapura',
-        _ => 'UTC',
+        _ => 'Etc/UTC', // the tz database has no bare 'UTC'
       };
       tz.setLocalLocation(tz.getLocation(fallback));
     }

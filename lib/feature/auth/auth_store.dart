@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 import 'package:supabase_flutter/supabase_flutter.dart' hide AuthState;
 
 import '../../core/model/models.dart';
+import '../../core/demo/demo.dart';
 import '../../core/nav/nav.dart';
 import '../../core/services/prefs.dart';
 import '../../core/services/supa.dart';
@@ -16,7 +17,10 @@ enum AuthStatus { initial, authenticated, unauthenticated, loading }
 
 enum RegistrationResult { success, needsVerification, failure }
 
-RegistrationResult registrationResult({required bool hasUser, required bool hasSession}) {
+RegistrationResult registrationResult({
+  required bool hasUser,
+  required bool hasSession,
+}) {
   if (!hasUser) return RegistrationResult.failure;
   if (hasSession) return RegistrationResult.success;
   return RegistrationResult.needsVerification;
@@ -56,16 +60,19 @@ class AuthState {
     Object? errorMessage = _keep,
     Object? pendingEmail = _keep,
     bool? recoveryPending,
-  }) =>
-      AuthState(
-        status: status ?? this.status,
-        user: identical(user, _keep) ? this.user : user as User?,
-        profile: identical(profile, _keep) ? this.profile : profile as UserProfile?,
-        stats: identical(stats, _keep) ? this.stats : stats as UserStats?,
-        errorMessage: identical(errorMessage, _keep) ? this.errorMessage : errorMessage as String?,
-        pendingEmail: identical(pendingEmail, _keep) ? this.pendingEmail : pendingEmail as String?,
-        recoveryPending: recoveryPending ?? this.recoveryPending,
-      );
+  }) => AuthState(
+    status: status ?? this.status,
+    user: identical(user, _keep) ? this.user : user as User?,
+    profile: identical(profile, _keep) ? this.profile : profile as UserProfile?,
+    stats: identical(stats, _keep) ? this.stats : stats as UserStats?,
+    errorMessage: identical(errorMessage, _keep)
+        ? this.errorMessage
+        : errorMessage as String?,
+    pendingEmail: identical(pendingEmail, _keep)
+        ? this.pendingEmail
+        : pendingEmail as String?,
+    recoveryPending: recoveryPending ?? this.recoveryPending,
+  );
 }
 
 /// Session, profile and XP stats for the signed-in account.
@@ -93,6 +100,20 @@ class AuthStore extends ChangeNotifier {
   void init() {
     if (_started) return;
     _started = true;
+    if (kDemo) {
+      // Demo build: signed in as the design's account, no backend involved.
+      _switchAccount(demoUserId);
+      seedDemoStores();
+      _set(
+        AuthState(
+          status: AuthStatus.authenticated,
+          user: demoUser(),
+          profile: demoProfile(),
+          stats: demoStats(),
+        ),
+      );
+      return;
+    }
     // Session that was already restored from storage before we subscribed.
     final existing = Supa.client.auth.currentSession;
     if (existing != null) {
@@ -106,15 +127,24 @@ class AuthStore extends ChangeNotifier {
       }
       if (session != null) {
         unawaited(_onSession(session.user));
-      } else if (event == AuthChangeEvent.signedOut || event == AuthChangeEvent.initialSession) {
+      } else if (event == AuthChangeEvent.signedOut ||
+          event == AuthChangeEvent.initialSession) {
         _switchAccount(null);
-        _update((s) => s.copyWith(status: AuthStatus.unauthenticated, user: null, profile: null, stats: null));
+        _update(
+          (s) => s.copyWith(
+            status: AuthStatus.unauthenticated,
+            user: null,
+            profile: null,
+            stats: null,
+          ),
+        );
       }
     });
     // No session and no event yet: do not leave the splash waiting forever.
     if (existing == null) {
       Future.delayed(const Duration(seconds: 3), () {
-        if (_state.status == AuthStatus.initial) _update((s) => s.copyWith(status: AuthStatus.unauthenticated));
+        if (_state.status == AuthStatus.initial)
+          _update((s) => s.copyWith(status: AuthStatus.unauthenticated));
       });
     }
   }
@@ -122,12 +152,14 @@ class AuthStore extends ChangeNotifier {
   Future<void> _onSession(User user) async {
     final changedUser = user.id != _state.user?.id;
     _switchAccount(user.id);
-    _update((s) => s.copyWith(
-          status: AuthStatus.authenticated,
-          user: user,
-          profile: changedUser ? null : s.profile,
-          stats: changedUser ? null : s.stats,
-        ));
+    _update(
+      (s) => s.copyWith(
+        status: AuthStatus.authenticated,
+        user: user,
+        profile: changedUser ? null : s.profile,
+        stats: changedUser ? null : s.stats,
+      ),
+    );
     if (changedUser || _state.profile == null) await _loadUserData();
   }
 
@@ -146,7 +178,10 @@ class AuthStore extends ChangeNotifier {
       await UserStatsService.createProfile(userId, username);
       profile = await UserStatsService.getProfile(userId);
       // New social accounts follow the same setup flow as email sign-ups.
-      if ((user.userMetadata ?? const <String, dynamic>{}).int_('finance_onboarding') != 1) {
+      if ((user.userMetadata ?? const <String, dynamic>{}).int_(
+            'finance_onboarding',
+          ) !=
+          1) {
         await _markFinanceOnboarding(username);
       }
     }
@@ -154,7 +189,8 @@ class AuthStore extends ChangeNotifier {
       await UserStatsService.createUserStats(userId);
       stats = await UserStatsService.getUserStats(userId);
     }
-    if (_state.user?.id == userId) _update((s) => s.copyWith(profile: profile, stats: stats));
+    if (_state.user?.id == userId)
+      _update((s) => s.copyWith(profile: profile, stats: stats));
   }
 
   Future<void> refreshStats() async {
@@ -175,18 +211,30 @@ class AuthStore extends ChangeNotifier {
   void updateStats(UserStats stats) => _update((s) => s.copyWith(stats: stats));
 
   String _errorText(Object e) {
-    final raw = e is AuthException ? e.message : e.toString().replaceFirst('Exception: ', '');
+    final raw = e is AuthException
+        ? e.message
+        : e.toString().replaceFirst('Exception: ', '');
     final m = raw.toLowerCase();
-    if (m.contains('invalid login') || m.contains('invalid credentials')) return 'Email atau password salah.';
-    if (m.contains('already registered') || m.contains('already been registered')) return 'Email ini sudah terdaftar. Coba masuk.';
-    if (m.contains('not confirmed')) return 'Email belum diverifikasi. Cek kotak masuk emailmu.';
-    if (m.contains('at least') && m.contains('password')) return 'Password terlalu pendek. Gunakan minimal 8 karakter.';
-    if (m.contains('rate limit') || m.contains('too many')) return 'Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.';
+    if (m.contains('invalid login') || m.contains('invalid credentials'))
+      return 'Email atau password salah.';
+    if (m.contains('already registered') ||
+        m.contains('already been registered'))
+      return 'Email ini sudah terdaftar. Coba masuk.';
+    if (m.contains('not confirmed'))
+      return 'Email belum diverifikasi. Cek kotak masuk emailmu.';
+    if (m.contains('at least') && m.contains('password'))
+      return 'Password terlalu pendek. Gunakan minimal 8 karakter.';
+    if (m.contains('rate limit') || m.contains('too many'))
+      return 'Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.';
     // Anything else is either a connection problem or text we cannot vouch for.
     return '${friendlyError(e)}.';
   }
 
-  Future<RegistrationResult> register(String email, String password, String username) async {
+  Future<RegistrationResult> register(
+    String email,
+    String password,
+    String username,
+  ) async {
     _update((s) => s.copyWith(status: AuthStatus.loading, errorMessage: null));
     try {
       final res = await Supa.client.auth.signUp(
@@ -201,19 +249,33 @@ class AuthStore extends ChangeNotifier {
         // Session is active (email confirmation disabled) — safe to insert via RLS.
         await UserStatsService.createProfile(user.id, username);
         await UserStatsService.createUserStats(user.id);
-        _update((s) => s.copyWith(status: AuthStatus.authenticated, user: session.user));
+        _update(
+          (s) =>
+              s.copyWith(status: AuthStatus.authenticated, user: session.user),
+        );
         await _loadUserData();
         return RegistrationResult.success;
       }
       if (user != null) {
         // Email confirmation required — no session yet.
-        _update((s) => s.copyWith(status: AuthStatus.unauthenticated, pendingEmail: email, errorMessage: null));
+        _update(
+          (s) => s.copyWith(
+            status: AuthStatus.unauthenticated,
+            pendingEmail: email,
+            errorMessage: null,
+          ),
+        );
         return registrationResult(hasUser: true, hasSession: false);
       }
       _update((s) => s.copyWith(status: AuthStatus.unauthenticated));
       return RegistrationResult.failure;
     } catch (e) {
-      _update((s) => s.copyWith(status: AuthStatus.unauthenticated, errorMessage: _errorText(e)));
+      _update(
+        (s) => s.copyWith(
+          status: AuthStatus.unauthenticated,
+          errorMessage: _errorText(e),
+        ),
+      );
       return RegistrationResult.failure;
     }
   }
@@ -221,19 +283,34 @@ class AuthStore extends ChangeNotifier {
   Future<bool> login(String email, String password) async {
     _update((s) => s.copyWith(status: AuthStatus.loading, errorMessage: null));
     try {
-      await Supa.client.auth.signInWithPassword(email: email, password: password);
+      await Supa.client.auth.signInWithPassword(
+        email: email,
+        password: password,
+      );
       pendingLoginWelcome = true;
-      _update((s) => s.copyWith(status: AuthStatus.authenticated, user: Supa.client.auth.currentUser ?? s.user));
+      _update(
+        (s) => s.copyWith(
+          status: AuthStatus.authenticated,
+          user: Supa.client.auth.currentUser ?? s.user,
+        ),
+      );
       return true;
     } catch (e) {
-      _update((s) => s.copyWith(status: AuthStatus.unauthenticated, errorMessage: _errorText(e)));
+      _update(
+        (s) => s.copyWith(
+          status: AuthStatus.unauthenticated,
+          errorMessage: _errorText(e),
+        ),
+      );
       return false;
     }
   }
 
   Future<void> _markFinanceOnboarding(String username) async {
     try {
-      await Supa.client.auth.updateUser(UserAttributes(data: {'username': username, 'finance_onboarding': 1}));
+      await Supa.client.auth.updateUser(
+        UserAttributes(data: {'username': username, 'finance_onboarding': 1}),
+      );
       _update((s) => s.copyWith(user: Supa.client.auth.currentUser ?? s.user));
     } catch (e) {
       // The router then treats the account as legacy; setup stays reachable.
@@ -249,13 +326,19 @@ class AuthStore extends ChangeNotifier {
       return await Supa.client.auth.signInWithOAuth(
         OAuthProvider.google,
         redirectTo: kIsWeb ? null : Supa.oauthRedirect,
-        authScreenLaunchMode: kIsWeb ? LaunchMode.platformDefault : LaunchMode.externalApplication,
+        authScreenLaunchMode: kIsWeb
+            ? LaunchMode.platformDefault
+            : LaunchMode.externalApplication,
       );
     } on AuthException catch (e) {
       _update((s) => s.copyWith(errorMessage: _errorText(e)));
       return false;
     } catch (_) {
-      _update((s) => s.copyWith(errorMessage: 'Login Google gagal. Periksa koneksi lalu coba lagi.'));
+      _update(
+        (s) => s.copyWith(
+          errorMessage: 'Login Google gagal. Periksa koneksi lalu coba lagi.',
+        ),
+      );
       return false;
     }
   }
@@ -265,15 +348,35 @@ class AuthStore extends ChangeNotifier {
   Future<bool> signInWithWallet(String message, String signature) async {
     _update((s) => s.copyWith(status: AuthStatus.loading, errorMessage: null));
     try {
-      final res = await Supa.client.auth.signInWithWeb3(chain: Web3Chain.ethereum, message: message, signature: signature);
-      _update((s) => s.copyWith(status: AuthStatus.authenticated, user: res.session?.user ?? Supa.client.auth.currentUser));
+      final res = await Supa.client.auth.signInWithWeb3(
+        chain: Web3Chain.ethereum,
+        message: message,
+        signature: signature,
+      );
+      _update(
+        (s) => s.copyWith(
+          status: AuthStatus.authenticated,
+          user: res.session?.user ?? Supa.client.auth.currentUser,
+        ),
+      );
       return true;
     } on AuthException catch (e) {
-      _update((s) => s.copyWith(
-          status: AuthStatus.unauthenticated, errorMessage: e.message.isEmpty ? 'Verifikasi wallet gagal. Coba lagi.' : e.message));
+      _update(
+        (s) => s.copyWith(
+          status: AuthStatus.unauthenticated,
+          errorMessage: e.message.isEmpty
+              ? 'Verifikasi wallet gagal. Coba lagi.'
+              : e.message,
+        ),
+      );
       return false;
     } catch (_) {
-      _update((s) => s.copyWith(status: AuthStatus.unauthenticated, errorMessage: 'Verifikasi wallet gagal. Coba lagi.'));
+      _update(
+        (s) => s.copyWith(
+          status: AuthStatus.unauthenticated,
+          errorMessage: 'Verifikasi wallet gagal. Coba lagi.',
+        ),
+      );
       return false;
     }
   }

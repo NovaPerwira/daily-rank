@@ -10,7 +10,13 @@ class AssessmentDraft {
   final Map<String, String> answers;
   final int step;
   final bool complete;
-  const AssessmentDraft({required this.id, required this.expires, required this.answers, required this.step, required this.complete});
+  const AssessmentDraft({
+    required this.id,
+    required this.expires,
+    required this.answers,
+    required this.step,
+    required this.complete,
+  });
 }
 
 /// Local assessment draft kept for 7 days until the account exists (finance_assessment_v2).
@@ -25,7 +31,9 @@ class DraftStore {
       final raw = Prefs.getString(key);
       if (raw == null) return null;
       final d = Map<String, dynamic>.from(jsonDecode(raw) as Map);
-      final expires = DateTime.parse((d.str('expires') ?? '').replaceFirst(RegExp(r'Z$'), ''));
+      final expires = DateTime.parse(
+        (d.str('expires') ?? '').replaceFirst(RegExp(r'Z$'), ''),
+      );
       if (d.int_('version') != 2 || !expires.isAfter(at)) return null;
       final answers = <String, String>{};
       final rawAnswers = d.obj('answers');
@@ -47,7 +55,12 @@ class DraftStore {
     }
   }
 
-  static Future<void> save(Map<String, String> answers, int step, {DateTime? now, bool complete = false}) async {
+  static Future<void> save(
+    Map<String, String> answers,
+    int step, {
+    DateTime? now,
+    bool complete = false,
+  }) async {
     final at = now ?? DateTime.now();
     final old = load(at);
     final ok = await Prefs.setString(
@@ -55,7 +68,8 @@ class DraftStore {
       jsonEncode({
         'id': old?.id ?? newId(),
         'version': 2,
-        'expires': (old?.expires ?? at.add(const Duration(days: 7))).toIso8601String(),
+        'expires': (old?.expires ?? at.add(const Duration(days: 7)))
+            .toIso8601String(),
         'answers': answers,
         'step': step,
         'complete': complete,

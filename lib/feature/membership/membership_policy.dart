@@ -86,7 +86,13 @@ class PricingPhase {
   final int priceMicros;
   final String currencyCode;
   final bool infiniteRecurring;
-  const PricingPhase(this.billingPeriod, this.formattedPrice, this.priceMicros, this.currencyCode, this.infiniteRecurring);
+  const PricingPhase(
+    this.billingPeriod,
+    this.formattedPrice,
+    this.priceMicros,
+    this.currencyCode,
+    this.infiniteRecurring,
+  );
 }
 
 class RawOffer {
@@ -104,10 +110,24 @@ class PlanOption {
   final String formattedPrice;
   final String billingPeriod;
   final String renewalLabel;
-  const PlanOption(this.basePlanId, this.offerToken, this.formattedPrice, this.billingPeriod, this.renewalLabel);
+  const PlanOption(
+    this.basePlanId,
+    this.offerToken,
+    this.formattedPrice,
+    this.billingPeriod,
+    this.renewalLabel,
+  );
 }
 
-enum MembershipBanner { none, verified, unavailable, ownedByOther, rejected, pending, keep }
+enum MembershipBanner {
+  none,
+  verified,
+  unavailable,
+  ownedByOther,
+  rejected,
+  pending,
+  keep,
+}
 
 class MembershipPolicy {
   MembershipPolicy._();
@@ -116,7 +136,11 @@ class MembershipPolicy {
 
   /// Whether [snapshot] makes [currentUserId] a Pendamping right now. Requires a verified server answer for this very
   /// account, a granting state and an expiry in the future; a cached answer that has since expired stops counting.
-  static bool isPendamping(MembershipSnapshot snapshot, String? currentUserId, int nowMs) {
+  static bool isPendamping(
+    MembershipSnapshot snapshot,
+    String? currentUserId,
+    int nowMs,
+  ) {
     final exp = snapshot.expiresAtMs;
     if (exp == null) return false;
     return currentUserId != null &&
@@ -128,25 +152,35 @@ class MembershipPolicy {
   }
 
   /// Google Play account id for this LifeRank user; identical to the Edge Function's `obfuscatedAccountId`.
-  static String obfuscatedAccountId(String userId) => sha256.convert(utf8.encode('liferank-membership:$userId')).toString();
+  static String obfuscatedAccountId(String userId) =>
+      sha256.convert(utf8.encode('liferank-membership:$userId')).toString();
 
   /// Free-text label for the access state of someone who is not (or no longer) Pendamping.
   static String describe(MembershipSnapshot snapshot, bool isPendamping) {
-    if (isPendamping && snapshot.state == AccessState.canceled) return 'Aktif sampai masa langganan berakhir (perpanjangan otomatis dimatikan)';
-    if (isPendamping && snapshot.state == AccessState.grace) return 'Aktif, pembayaran perpanjangan sedang diproses Google Play';
+    if (isPendamping && snapshot.state == AccessState.canceled)
+      return 'Aktif sampai masa langganan berakhir (perpanjangan otomatis dimatikan)';
+    if (isPendamping && snapshot.state == AccessState.grace)
+      return 'Aktif, pembayaran perpanjangan sedang diproses Google Play';
     if (isPendamping) return 'Aktif';
     return switch (snapshot.state) {
       AccessState.pending => 'Menunggu pembayaran selesai di Google Play',
-      AccessState.onHold => 'Langganan ditahan karena pembayaran bermasalah; fitur Pendamping belum aktif',
+      AccessState.onHold =>
+        'Langganan ditahan karena pembayaran bermasalah; fitur Pendamping belum aktif',
       AccessState.paused => 'Langganan dijeda; fitur Pendamping belum aktif',
       AccessState.expired => 'Langganan sudah berakhir',
       _ => 'Paket Gratis',
     };
   }
 
-  static Triage triage(PlayPurchaseInfo p, String? currentUserId, String productId) {
-    if (currentUserId == null || !p.productIds.contains(productId)) return Triage.ignore;
-    if (p.obfuscatedAccountId != obfuscatedAccountId(currentUserId)) return Triage.otherAccount;
+  static Triage triage(
+    PlayPurchaseInfo p,
+    String? currentUserId,
+    String productId,
+  ) {
+    if (currentUserId == null || !p.productIds.contains(productId))
+      return Triage.ignore;
+    if (p.obfuscatedAccountId != obfuscatedAccountId(currentUserId))
+      return Triage.otherAccount;
     return switch (p.kind) {
       PurchaseKind.purchased => Triage.submit,
       PurchaseKind.pending => Triage.pending,
@@ -156,56 +190,86 @@ class MembershipPolicy {
 
   /// ISO-8601 billing period → how often the price recurs; null when we cannot describe it truthfully.
   static String? renewalLabel(String period) => switch (period) {
-        'P1W' => 'per minggu',
-        'P1M' => 'per bulan',
-        'P2M' => 'per 2 bulan',
-        'P3M' => 'per 3 bulan',
-        'P6M' => 'per 6 bulan',
-        'P1Y' => 'per tahun',
-        _ => null,
-      };
+    'P1W' => 'per minggu',
+    'P1M' => 'per bulan',
+    'P2M' => 'per 2 bulan',
+    'P3M' => 'per 3 bulan',
+    'P6M' => 'per 6 bulan',
+    'P1Y' => 'per tahun',
+    _ => null,
+  };
 
   static int _periodDays(String period) => switch (period) {
-        'P1W' => 7,
-        'P1M' => 30,
-        'P2M' => 60,
-        'P3M' => 90,
-        'P6M' => 180,
-        'P1Y' => 365,
-        _ => 1 << 30,
-      };
+    'P1W' => 7,
+    'P1M' => 30,
+    'P2M' => 60,
+    'P3M' => 90,
+    'P6M' => 180,
+    'P1Y' => 365,
+    _ => 1 << 30,
+  };
 
   /// Picks, for each configured base plan, the plain base-plan offer (no trial, no intro price, no discount phase):
   /// exactly one infinitely recurring pricing phase. Result is ordered shortest period first.
-  static List<PlanOption> selectPlans(List<RawOffer> offers, List<String> basePlanIds) {
+  static List<PlanOption> selectPlans(
+    List<RawOffer> offers,
+    List<String> basePlanIds,
+  ) {
     final out = <PlanOption>[];
     for (final plan in basePlanIds.toSet()) {
       for (final o in offers) {
         if (o.basePlanId == plan && o.offerId == null && o.phases.length == 1) {
           final phase = o.phases.single;
           final label = renewalLabel(phase.billingPeriod);
-          if (phase.infiniteRecurring && label != null && phase.formattedPrice.trim().isNotEmpty && o.offerToken.trim().isNotEmpty) {
-            out.add(PlanOption(plan, o.offerToken, phase.formattedPrice, phase.billingPeriod, label));
+          if (phase.infiniteRecurring &&
+              label != null &&
+              phase.formattedPrice.trim().isNotEmpty &&
+              o.offerToken.trim().isNotEmpty) {
+            out.add(
+              PlanOption(
+                plan,
+                o.offerToken,
+                phase.formattedPrice,
+                phase.billingPeriod,
+                label,
+              ),
+            );
           }
           break;
         }
       }
     }
-    out.sort((a, b) => _periodDays(a.billingPeriod).compareTo(_periodDays(b.billingPeriod)));
+    out.sort(
+      (a, b) =>
+          _periodDays(a.billingPeriod).compareTo(_periodDays(b.billingPeriod)),
+    );
     return out;
   }
 
   /// [outcomes] are the per-token results of this request. A rejection of the token the user just presented is always
   /// reported, even when another valid subscription keeps the account active, so "aktif" never hides a refusal.
   /// Success is only announced when the user is waiting on a purchase ([explicit] restore or an in-flight purchase).
-  static MembershipBanner banner(bool isMember, bool explicit, bool purchaseInFlight, bool wasPending, AccessState state, List<String> outcomes) {
-    if (outcomes.contains('verified') && isMember && (explicit || purchaseInFlight)) return MembershipBanner.verified;
-    if (outcomes.contains('owned_by_other')) return MembershipBanner.ownedByOther;
+  static MembershipBanner banner(
+    bool isMember,
+    bool explicit,
+    bool purchaseInFlight,
+    bool wasPending,
+    AccessState state,
+    List<String> outcomes,
+  ) {
+    if (outcomes.contains('verified') &&
+        isMember &&
+        (explicit || purchaseInFlight))
+      return MembershipBanner.verified;
+    if (outcomes.contains('owned_by_other'))
+      return MembershipBanner.ownedByOther;
     if (outcomes.contains('rejected')) return MembershipBanner.rejected;
-    if (isMember && (explicit || purchaseInFlight)) return MembershipBanner.verified;
+    if (isMember && (explicit || purchaseInFlight))
+      return MembershipBanner.verified;
     if (isMember) return MembershipBanner.none;
     if (outcomes.contains('unavailable')) return MembershipBanner.unavailable;
-    if (wasPending || state == AccessState.pending) return MembershipBanner.pending;
+    if (wasPending || state == AccessState.pending)
+      return MembershipBanner.pending;
     if (purchaseInFlight) return MembershipBanner.none;
     return MembershipBanner.keep;
   }

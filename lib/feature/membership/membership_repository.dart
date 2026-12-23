@@ -22,7 +22,13 @@ class ServerAnswer {
 
   /// Configured daily AI allowances (free, Pendamping) as the server enforces them; null when not reported.
   final (int, int)? allowances;
-  const ServerAnswer(this.snapshot, this.quota, this.purchaseAvailable, this.results, this.allowances);
+  const ServerAnswer(
+    this.snapshot,
+    this.quota,
+    this.purchaseAvailable,
+    this.results,
+    this.allowances,
+  );
 }
 
 /// Talks to the `membership` Edge Function. Purchase tokens only ever travel in the request body.
@@ -32,14 +38,24 @@ class MembershipRepository {
   static const _timeout = Duration(seconds: 20);
 
   /// [action] is `status`, `verify` or `restore`; [tokens] are Play purchase tokens (empty for `status`).
-  static Future<ServerAnswer> call(String userId, String action, List<String> tokens) async {
+  static Future<ServerAnswer> call(
+    String userId,
+    String action,
+    List<String> tokens,
+  ) async {
     final body = {
       'action': action,
-      'purchases': [for (final t in tokens) {'purchaseToken': t}],
+      'purchases': [
+        for (final t in tokens) {'purchaseToken': t},
+      ],
     };
-    final response = await Supa.client.functions.invoke('membership', body: body).timeout(_timeout);
+    final response = await Supa.client.functions
+        .invoke('membership', body: body)
+        .timeout(_timeout);
     final data = response.data;
-    final map = data is Map ? Map<String, dynamic>.from(data) : (decodeJsonObject(data?.toString()) ?? <String, dynamic>{});
+    final map = data is Map
+        ? Map<String, dynamic>.from(data)
+        : (decodeJsonObject(data?.toString()) ?? <String, dynamic>{});
     return parse(userId, map);
   }
 
@@ -63,14 +79,29 @@ class MembershipRepository {
       basePlanId: str('basePlanId'),
       verified: str('verification') == 'ok',
     );
-    final results = jsonObjects(o['results']).map((r) => PurchaseResult(r.str('outcome') ?? '', r.str('state'), r.str('reason'))).toList();
+    final results = jsonObjects(o['results'])
+        .map(
+          (r) => PurchaseResult(
+            r.str('outcome') ?? '',
+            r.str('state'),
+            r.str('reason'),
+          ),
+        )
+        .toList();
     (int, int)? allowances;
     final a = o.obj('allowances');
     if (a != null) {
       final free = a.int_('free');
       final paid = a.int_('pendamping');
-      if (free != null && paid != null && free > 0 && paid > 0) allowances = (free, paid);
+      if (free != null && paid != null && free > 0 && paid > 0)
+        allowances = (free, paid);
     }
-    return ServerAnswer(snapshot, AiQuota.fromJson(o.obj('quota')), o.bool_('purchaseAvailable') == true, results, allowances);
+    return ServerAnswer(
+      snapshot,
+      AiQuota.fromJson(o.obj('quota')),
+      o.bool_('purchaseAvailable') == true,
+      results,
+      allowances,
+    );
   }
 }

@@ -30,7 +30,11 @@ class DailyLoop {
 
   /// A surprise shown after saving; null on most saves so it stays a surprise.
   /// The first record of a day always gets one (anchors the habit), later ones roughly 1 in 4, and rare finds about 1 in 20.
-  static String? logSurprise(bool firstOfDay, int streakDays, [math.Random? random]) {
+  static String? logSurprise(
+    bool firstOfDay,
+    int streakDays, [
+    math.Random? random,
+  ]) {
     final r = random ?? math.Random();
     final roll = r.nextInt(100);
     if (roll < 5) return _rare[r.nextInt(_rare.length)];
@@ -43,7 +47,9 @@ class DailyLoop {
           break;
         }
       }
-      return (firstOfDay && hit != null) ? '$base Besok streak-mu tembus $hit hari!' : base;
+      return (firstOfDay && hit != null)
+          ? '$base Besok streak-mu tembus $hit hari!'
+          : base;
     }
     return null;
   }

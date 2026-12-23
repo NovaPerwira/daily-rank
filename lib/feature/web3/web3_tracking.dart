@@ -15,7 +15,14 @@ import '../../core/services/local_stores.dart';
 
 const String web3PocketId = 'web3';
 
-const Map<int, String> chainNames = {1: 'Ethereum', 10: 'Optimism', 56: 'BNB Chain', 137: 'Polygon', 8453: 'Base', 42161: 'Arbitrum'};
+const Map<int, String> chainNames = {
+  1: 'Ethereum',
+  10: 'Optimism',
+  56: 'BNB Chain',
+  137: 'Polygon',
+  8453: 'Base',
+  42161: 'Arbitrum',
+};
 
 const Map<int, String> _explorers = {
   1: 'https://etherscan.io',
@@ -31,14 +38,19 @@ class Web3Leg {
   final String symbol;
   final String amount;
   final int idr;
-  const Web3Leg({required this.incoming, required this.symbol, required this.amount, required this.idr});
+  const Web3Leg({
+    required this.incoming,
+    required this.symbol,
+    required this.amount,
+    required this.idr,
+  });
 
   factory Web3Leg.fromJson(Json j) => Web3Leg(
-        incoming: j.str('dir') == 'in',
-        symbol: j.str('symbol') ?? '',
-        amount: j.str('amount') ?? '0',
-        idr: j.dbl('idr')?.round() ?? 0,
-      );
+    incoming: j.str('dir') == 'in',
+    symbol: j.str('symbol') ?? '',
+    amount: j.str('amount') ?? '0',
+    idr: j.dbl('idr')?.round() ?? 0,
+  );
 }
 
 class Web3Activity {
@@ -68,15 +80,15 @@ class Web3Activity {
   }
 
   factory Web3Activity.fromJson(Json j) => Web3Activity(
-        id: j.str('id') ?? '',
-        chainId: j.int_('chain_id') ?? 0,
-        txHash: j.str('tx_hash') ?? '',
-        occurredAt: Dates.parseDateTime(j.str('occurred_at')) ?? DateTime.now(),
-        kind: j.str('kind') ?? 'contract',
-        legs: jsonObjects(j['legs']).map(Web3Leg.fromJson).toList(),
-        netIdr: j.dbl('net_idr')?.toInt() ?? 0,
-        gasIdr: j.dbl('gas_idr')?.toInt() ?? 0,
-      );
+    id: j.str('id') ?? '',
+    chainId: j.int_('chain_id') ?? 0,
+    txHash: j.str('tx_hash') ?? '',
+    occurredAt: Dates.parseDateTime(j.str('occurred_at')) ?? DateTime.now(),
+    kind: j.str('kind') ?? 'contract',
+    legs: jsonObjects(j['legs']).map(Web3Leg.fromJson).toList(),
+    netIdr: j.dbl('net_idr')?.toInt() ?? 0,
+    gasIdr: j.dbl('gas_idr')?.toInt() ?? 0,
+  );
 }
 
 class Web3WalletInfo {
@@ -85,15 +97,21 @@ class Web3WalletInfo {
   final bool trackingEnabled;
   final DateTime? lastSyncedAt;
   final String? lastError;
-  const Web3WalletInfo({required this.id, required this.address, required this.trackingEnabled, this.lastSyncedAt, this.lastError});
+  const Web3WalletInfo({
+    required this.id,
+    required this.address,
+    required this.trackingEnabled,
+    this.lastSyncedAt,
+    this.lastError,
+  });
 
   factory Web3WalletInfo.fromJson(Json j) => Web3WalletInfo(
-        id: j.str('id') ?? '',
-        address: j.str('address') ?? '',
-        trackingEnabled: j.bool_('tracking_enabled') ?? true,
-        lastSyncedAt: Dates.parseDateTime(j.str('last_synced_at')),
-        lastError: j.str('last_error'),
-      );
+    id: j.str('id') ?? '',
+    address: j.str('address') ?? '',
+    trackingEnabled: j.bool_('tracking_enabled') ?? true,
+    lastSyncedAt: Dates.parseDateTime(j.str('last_synced_at')),
+    lastError: j.str('last_error'),
+  );
 }
 
 class SyncOutcome {
@@ -129,7 +147,10 @@ class SupabaseWeb3Backend implements Web3TrackingBackend {
 
   @override
   Future<List<Web3WalletInfo>> wallets(String user) async {
-    final rows = await Supa.client.from('web3_wallets').select('id,address,tracking_enabled,last_synced_at,last_error').eq('user_id', user);
+    final rows = await Supa.client
+        .from('web3_wallets')
+        .select('id,address,tracking_enabled,last_synced_at,last_error')
+        .eq('user_id', user);
     return jsonObjects(rows).map(Web3WalletInfo.fromJson).toList();
   }
 
@@ -146,7 +167,10 @@ class SupabaseWeb3Backend implements Web3TrackingBackend {
 
   @override
   Future<void> setTracking(String walletId, bool enabled) async {
-    await Supa.client.from('web3_wallets').update({'tracking_enabled': enabled}).eq('id', walletId);
+    await Supa.client
+        .from('web3_wallets')
+        .update({'tracking_enabled': enabled})
+        .eq('id', walletId);
   }
 }
 
@@ -159,16 +183,30 @@ class Web3State {
 
   /// Bumped whenever new transactions were recorded; transaction pages reload on change.
   final int revision;
-  const Web3State({this.isWalletAccount = false, this.syncing = false, this.error, this.wallets = const [], this.activity = const [], this.revision = 0});
+  const Web3State({
+    this.isWalletAccount = false,
+    this.syncing = false,
+    this.error,
+    this.wallets = const [],
+    this.activity = const [],
+    this.revision = 0,
+  });
 
-  Web3State copyWith({bool? isWalletAccount, bool? syncing, Object? error = _keep, List<Web3WalletInfo>? wallets, List<Web3Activity>? activity, int? revision}) => Web3State(
-        isWalletAccount: isWalletAccount ?? this.isWalletAccount,
-        syncing: syncing ?? this.syncing,
-        error: identical(error, _keep) ? this.error : error as String?,
-        wallets: wallets ?? this.wallets,
-        activity: activity ?? this.activity,
-        revision: revision ?? this.revision,
-      );
+  Web3State copyWith({
+    bool? isWalletAccount,
+    bool? syncing,
+    Object? error = _keep,
+    List<Web3WalletInfo>? wallets,
+    List<Web3Activity>? activity,
+    int? revision,
+  }) => Web3State(
+    isWalletAccount: isWalletAccount ?? this.isWalletAccount,
+    syncing: syncing ?? this.syncing,
+    error: identical(error, _keep) ? this.error : error as String?,
+    wallets: wallets ?? this.wallets,
+    activity: activity ?? this.activity,
+    revision: revision ?? this.revision,
+  );
 }
 
 const Object _keep = Object();
@@ -176,7 +214,8 @@ const Object _keep = Object();
 /// Keeps a wallet-login account's on-chain history flowing into Transactions with no user
 /// action: syncs right after sign-in and whenever the app returns to the foreground (at most
 /// every 5 minutes); a server cron covers the time the app is closed.
-class Web3TrackingController extends ChangeNotifier with WidgetsBindingObserver {
+class Web3TrackingController extends ChangeNotifier
+    with WidgetsBindingObserver {
   Web3TrackingController._();
   static final Web3TrackingController instance = Web3TrackingController._();
 
@@ -218,7 +257,9 @@ class Web3TrackingController extends ChangeNotifier with WidgetsBindingObserver 
     if (newUser == _user) return;
     _user = newUser;
     _lastAttempt = null;
-    _set(Web3State(isWalletAccount: newUser != null, revision: _state.revision));
+    _set(
+      Web3State(isWalletAccount: newUser != null, revision: _state.revision),
+    );
     if (newUser != null) {
       _ensurePocket(newUser);
       unawaited(sync());
@@ -230,18 +271,31 @@ class Web3TrackingController extends ChangeNotifier with WidgetsBindingObserver 
     if (u == null) return;
     if (_state.syncing) return;
     final last = _lastAttempt;
-    if (!force && last != null && DateTime.now().difference(last) < _autoInterval) return;
+    if (!force &&
+        last != null &&
+        DateTime.now().difference(last) < _autoInterval)
+      return;
     _lastAttempt = DateTime.now();
     _set(_state.copyWith(syncing: true, error: null));
     try {
       final outcome = await _backend.sync();
       if (_user != u) return;
-      if (outcome.added > 0) _set(_state.copyWith(revision: _state.revision + 1));
+      if (outcome.added > 0)
+        _set(_state.copyWith(revision: _state.revision + 1));
       if (outcome.errors.isNotEmpty) {
-        _set(_state.copyWith(error: 'Sebagian jaringan belum tersinkron. Dicoba lagi otomatis.'));
+        _set(
+          _state.copyWith(
+            error: 'Sebagian jaringan belum tersinkron. Dicoba lagi otomatis.',
+          ),
+        );
       }
     } catch (e) {
-      if (_user == u) _set(_state.copyWith(error: 'Sinkronisasi gagal. Periksa koneksi; dicoba lagi otomatis.'));
+      if (_user == u)
+        _set(
+          _state.copyWith(
+            error: 'Sinkronisasi gagal. Periksa koneksi; dicoba lagi otomatis.',
+          ),
+        );
       debugPrint('Web3Tracking: web3 sync failed: ${e.runtimeType}');
     } finally {
       _set(_state.copyWith(syncing: false));
@@ -257,11 +311,23 @@ class Web3TrackingController extends ChangeNotifier with WidgetsBindingObserver 
     final u = _user;
     if (u == null) return;
     try {
-      final results = await Future.wait([_backend.wallets(u), _backend.activity(u)]);
+      final results = await Future.wait([
+        _backend.wallets(u),
+        _backend.activity(u),
+      ]);
       if (_user != u) return;
-      _set(_state.copyWith(wallets: results[0] as List<Web3WalletInfo>, activity: results[1] as List<Web3Activity>));
+      _set(
+        _state.copyWith(
+          wallets: results[0] as List<Web3WalletInfo>,
+          activity: results[1] as List<Web3Activity>,
+        ),
+      );
     } catch (_) {
-      _set(_state.copyWith(error: _state.error ?? 'Riwayat on-chain belum bisa dimuat.'));
+      _set(
+        _state.copyWith(
+          error: _state.error ?? 'Riwayat on-chain belum bisa dimuat.',
+        ),
+      );
     }
   }
 
@@ -275,15 +341,18 @@ class Web3TrackingController extends ChangeNotifier with WidgetsBindingObserver 
   void _ensurePocket(String u) {
     try {
       if (AccountScope.user != u) return;
-      if (WalletPocketService.getPockets().any((p) => p.id == web3PocketId)) return;
-      WalletPocketService.upsertPocket(WalletPocket(
-        id: web3PocketId,
-        name: 'Web3 Wallet',
-        emoji: '💎',
-        color: const Color(0xFF8B5CF6),
-        initialBalance: 0.0,
-        createdAt: DateTime.now(),
-      ));
+      if (WalletPocketService.getPockets().any((p) => p.id == web3PocketId))
+        return;
+      WalletPocketService.upsertPocket(
+        WalletPocket(
+          id: web3PocketId,
+          name: 'Web3 Wallet',
+          emoji: '💎',
+          color: const Color(0xFF8B5CF6),
+          initialBalance: 0.0,
+          createdAt: DateTime.now(),
+        ),
+      );
       WalletStore.instance.reload();
     } catch (e) {
       debugPrint('Web3Tracking: web3 pocket not created: ${e.runtimeType}');

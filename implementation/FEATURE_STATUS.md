@@ -40,6 +40,8 @@ Legend: **Verified** = tests exist and were run successfully · **Present** = co
 | H. Investments/assets | Partial | Holdings with current price; no valuation history or realized gains |
 | I. Financial freedom | **Conflict** | Present but formula differs from `fv1` (C-05) |
 | J. Dashboard/gamification | Present | Server XP ledger exists; random/gacha paths to be removed from the core path |
+| J2. Tutup Hari + navigation v5 (2026-11-01) | **Partial (slice 1)** | Built on the existing check-in (`JourneyStore.checkIn`, quest key `daily:<date>:checkin`) and the Inbox: Tutup Hari screen, celebration screen, week strip, Beranda card, 4-tab bar, Catatan sub-navigation, Capaian hub. Local-first; not synced; not run on a device. Details: `implementation/tutup-hari-slice-1.md` |
+| J3. Social (Liga, Teman streak, rujukan, Komunitas) (2026-11-02) | **Partial** | `supabase/migrations/20261102000000_social.sql` + rollback + 51 SQL tests passed (social + social_ops + social_fixes) on disposable Postgres; contract in `API/SOCIAL_API.md`; Dart client and screens (Liga, Teman streak, Ajak teman, Komunitas grup tertutup) with 17 tests, entries on the Capaian hub, hidden in Mode tenang. **Not applied to any Supabase project, never run against a real server or on a device, `league_settle` scheduled with pg_cron only where the extension exists, no referral reward, no admin UI, no Template / Tanya jawab / challenge-progress / Bagikan kartu screens (their backend exists)** |
 | K. AI assistant | Partial | `ai-proxy` with quota; no assistant with tools/citations/confirmation |
 | Web / desktop builds | Present (unverified) | Flutter targets exist; not built or tested in this audit (D-01) |
 | Cloud sync of capture ledger | **Verified (SQL + engine tests)** | Interim `ledger_transactions` (C-11); not applied to any Supabase project; no WorkManager |
@@ -57,10 +59,13 @@ Legend: **Verified** = tests exist and were run successfully · **Present** = co
 | `supabase/tests/accounts_upload.test.mjs` (unknown opening balance, idempotent device upload, isolation, rollback) | 13 passed | 2026-10-23 |
 | `test/accounts/*` (money text, pocket mapping, SupabaseAccountsApi on a fake gateway, error text, Rekening screen) | 47 passed | 2026-10-23 |
 | `bash tools/check_all.sh` on the M0 branch (format, analyze, Flutter tests, Android JVM tests with --rerun-tasks, database tests) | all 6 steps PASS: Flutter 183, Kotlin 138, SQL 85; whole-project analyze still 69 existing hints | 2026-10-23 |
+| `supabase/tests/scale_hardening.test.mjs` + migration `20261016000000_scale_hardening.sql` (indexes, initplan-safe RLS, leaderboard fan-out removed, `monthly_cashflow`, `leaderboard_my_rank`, `seed_daily_financial_todos` security fix, rollback) | 15 new tests; whole SQL suite 113 passed, 0 failed (was 98) | 2026-11-01 |
+| `test/leaderboard/*`, `test/api/cashflow_api_test.dart` (repository TTL/stampede/partial failure; exact-Money cashflow parsing) | 12 passed; `flutter analyze` on the new code: no issues | 2026-11-01 |
+| `test/closeday/*`, `test/nav/*` (week logic, Tutup Hari controller and screens, 4-tab bar, Catatan sub-navigation, route table, close-kind store) | 47 new tests passed; whole `flutter test`: 302 passed, 7 failed (the same 7 `accounts_screen_test` failures as before this work, 255 passed at the baseline) | 2026-11-01 |
 | `flutter build apk --debug` / `--release` | built | 2026-10-23 |
 | `flutter analyze` (whole project) | 69 issues (infos; 2 warnings in an untouched file) | 2026-10-23 |
 
-Not verified: anything on a physical device; any live Supabase project; the claims in `docs/finance-p0-verification.md`
+Not verified: the 2026-11-01 migration on a real Supabase project (it is not applied anywhere), query plans at volume and any load test (`architecture/scale-and-reliability.md` §6); anything on a physical device; any live Supabase project; the claims in `docs/finance-p0-verification.md`
 (its referenced tests and `lib/features/…` paths no longer exist).
 
 ## 4. Work lists

@@ -36,7 +36,12 @@ class PurchaseUpdate {
   final bool alreadyOwned;
   final String? errorCode;
   final List<PlayPurchase> purchases;
-  const PurchaseUpdate({this.cancelled = false, this.alreadyOwned = false, this.errorCode, this.purchases = const []});
+  const PurchaseUpdate({
+    this.cancelled = false,
+    this.alreadyOwned = false,
+    this.errorCode,
+    this.purchases = const [],
+  });
 }
 
 /// Thin wrapper over Google Play Billing (via in_app_purchase). It has no notion of "premium": it only lists
@@ -47,7 +52,8 @@ class PlayBilling {
 
   static const _timeout = Duration(seconds: 10);
 
-  static bool get supported => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  static bool get supported =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   static GooglePlayProductDetails? _details;
   static StreamSubscription<List<PurchaseDetails>>? _sub;
@@ -75,21 +81,37 @@ class PlayBilling {
         }
         if (p is GooglePlayPurchaseDetails) mapped.add(_toPlayPurchase(p));
       }
-      onUpdate?.call(PurchaseUpdate(cancelled: cancelled, alreadyOwned: owned, errorCode: error, purchases: mapped));
+      onUpdate?.call(
+        PurchaseUpdate(
+          cancelled: cancelled,
+          alreadyOwned: owned,
+          errorCode: error,
+          purchases: mapped,
+        ),
+      );
     }, onError: (_) {});
   }
 
   static Future<OffersResult> queryOffers(String productId) async {
-    if (!supported) return const OffersFailed('Pembelian langganan hanya tersedia di aplikasi Android (Google Play).');
+    if (!supported)
+      return const OffersFailed(
+        'Pembelian langganan hanya tersedia di aplikasi Android (Google Play).',
+      );
     _ensureListening();
     try {
       if (!await InAppPurchase.instance.isAvailable().timeout(_timeout)) {
-        return const OffersFailed('Google Play Billing tidak tersedia di perangkat ini.');
+        return const OffersFailed(
+          'Google Play Billing tidak tersedia di perangkat ini.',
+        );
       }
-      final response = await InAppPurchase.instance.queryProductDetails({productId}).timeout(_timeout);
+      final response = await InAppPurchase.instance
+          .queryProductDetails({productId})
+          .timeout(_timeout);
       if (response.error != null) {
         _details = null;
-        return const OffersFailed('Tidak bisa terhubung ke Google Play. Periksa koneksimu lalu coba lagi.');
+        return const OffersFailed(
+          'Tidak bisa terhubung ke Google Play. Periksa koneksimu lalu coba lagi.',
+        );
       }
       GooglePlayProductDetails? product;
       for (final d in response.productDetails) {
@@ -101,13 +123,19 @@ class PlayBilling {
         return const OffersLoaded([]);
       }
       _details = product;
-      final offers = product.productDetails.subscriptionOfferDetails ?? const <SubscriptionOfferDetailsWrapper>[];
+      final offers =
+          product.productDetails.subscriptionOfferDetails ??
+          const <SubscriptionOfferDetailsWrapper>[];
       return OffersLoaded([for (final o in offers) _toRawOffer(o)]);
     } on TimeoutException {
-      return const OffersFailed('Tidak bisa terhubung ke Google Play. Periksa koneksimu lalu coba lagi.');
+      return const OffersFailed(
+        'Tidak bisa terhubung ke Google Play. Periksa koneksimu lalu coba lagi.',
+      );
     } catch (e) {
       debugPrint('PlayBilling.queryOffers: $e');
-      return const OffersFailed('Google Play belum bisa memproses permintaan ini. Coba lagi nanti.');
+      return const OffersFailed(
+        'Google Play belum bisa memproses permintaan ini. Coba lagi nanti.',
+      );
     }
   }
 
@@ -116,9 +144,13 @@ class PlayBilling {
     if (!supported) return (false, const <PlayPurchase>[]);
     _ensureListening();
     try {
-      final addition = InAppPurchase.instance.getPlatformAddition<InAppPurchaseAndroidPlatformAddition>();
+      final addition = InAppPurchase.instance
+          .getPlatformAddition<InAppPurchaseAndroidPlatformAddition>();
       final r = await addition.queryPastPurchases().timeout(_timeout);
-      return (r.error == null, [for (final p in r.pastPurchases) _toPlayPurchase(p)]);
+      return (
+        r.error == null,
+        [for (final p in r.pastPurchases) _toPlayPurchase(p)],
+      );
     } catch (_) {
       return (false, const <PlayPurchase>[]);
     }
@@ -129,22 +161,30 @@ class PlayBilling {
   static Future<bool> launch(String offerToken, String accountId) async {
     final product = _details;
     if (product == null) return false;
-    final offers = product.productDetails.subscriptionOfferDetails ?? const <SubscriptionOfferDetailsWrapper>[];
+    final offers =
+        product.productDetails.subscriptionOfferDetails ??
+        const <SubscriptionOfferDetailsWrapper>[];
     if (!offers.any((o) => o.offerIdToken == offerToken)) return false;
     _ensureListening();
-    final param = GooglePlayPurchaseParam(productDetails: product, offerToken: offerToken, applicationUserName: accountId);
+    final param = GooglePlayPurchaseParam(
+      productDetails: product,
+      offerToken: offerToken,
+      applicationUserName: accountId,
+    );
     return InAppPurchase.instance.buyNonConsumable(purchaseParam: param);
   }
 
-  static RawOffer _toRawOffer(SubscriptionOfferDetailsWrapper o) => RawOffer(
-        o.basePlanId,
-        o.offerId,
-        o.offerIdToken,
-        [
-          for (final p in o.pricingPhases)
-            PricingPhase(p.billingPeriod, p.formattedPrice, p.priceAmountMicros, p.priceCurrencyCode, p.recurrenceMode == RecurrenceMode.infiniteRecurring),
-        ],
-      );
+  static RawOffer _toRawOffer(SubscriptionOfferDetailsWrapper o) =>
+      RawOffer(o.basePlanId, o.offerId, o.offerIdToken, [
+        for (final p in o.pricingPhases)
+          PricingPhase(
+            p.billingPeriod,
+            p.formattedPrice,
+            p.priceAmountMicros,
+            p.priceCurrencyCode,
+            p.recurrenceMode == RecurrenceMode.infiniteRecurring,
+          ),
+      ]);
 
   static PlayPurchase _toPlayPurchase(GooglePlayPurchaseDetails d) {
     final p = d.billingClientPurchase;
@@ -153,6 +193,9 @@ class PlayBilling {
       PurchaseStateWrapper.pending => PurchaseKind.pending,
       _ => PurchaseKind.unspecified,
     };
-    return PlayPurchase(PlayPurchaseInfo(kind, p.obfuscatedAccountId, p.products), p.purchaseToken);
+    return PlayPurchase(
+      PlayPurchaseInfo(kind, p.obfuscatedAccountId, p.products),
+      p.purchaseToken,
+    );
   }
 }

@@ -53,12 +53,16 @@ class CurrencyService extends ChangeNotifier {
   /// Fetches the latest rate; skips the network when data is younger than 30 minutes unless [force].
   static Future<double> fetchRate({bool force = false}) async {
     final last = lastUpdated;
-    if (!force && last != null && DateTime.now().difference(last).inMinutes < 30) return usdToIdr_;
+    if (!force &&
+        last != null &&
+        DateTime.now().difference(last).inMinutes < 30)
+      return usdToIdr_;
     if (isLoading) return usdToIdr_;
     isLoading = true;
     instance.notifyListeners();
     try {
-      final fetched = await _fetchFrom(_primaryApiUrl) ?? await _fetchFrom(_backupApiUrl);
+      final fetched =
+          await _fetchFrom(_primaryApiUrl) ?? await _fetchFrom(_backupApiUrl);
       if (fetched != null && fetched > 5000 && fetched < 50000) {
         usdToIdr_ = fetched;
         lastUpdated = DateTime.now();
@@ -77,7 +81,9 @@ class CurrencyService extends ChangeNotifier {
 
   static Future<double?> _fetchFrom(String url) async {
     try {
-      final r = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 7));
+      final r = await http
+          .get(Uri.parse(url))
+          .timeout(const Duration(seconds: 7));
       if (r.statusCode != 200) return null;
       final data = jsonDecode(r.body);
       if (data is! Map) return null;

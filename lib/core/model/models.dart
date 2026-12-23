@@ -25,24 +25,24 @@ class QuestModel {
   });
 
   Json toJson({bool includeId = true}) => {
-        if (includeId) 'id': id,
-        'user_id': userId,
-        'category': category,
-        'title': title,
-        'xp_reward': xpReward,
-        'completed': completed,
-        'date': Dates.iso(date),
-      };
+    if (includeId) 'id': id,
+    'user_id': userId,
+    'category': category,
+    'title': title,
+    'xp_reward': xpReward,
+    'completed': completed,
+    'date': Dates.iso(date),
+  };
 
   factory QuestModel.fromJson(Json j) => QuestModel(
-        id: j.str('id') ?? '',
-        userId: j.str('user_id') ?? '',
-        category: j.str('category') ?? '',
-        title: j.str('title') ?? '',
-        xpReward: j.int_('xp_reward') ?? 0,
-        completed: j.bool_('completed') ?? false,
-        date: Dates.parseDate(j.str('date')) ?? Dates.today(),
-      );
+    id: j.str('id') ?? '',
+    userId: j.str('user_id') ?? '',
+    category: j.str('category') ?? '',
+    title: j.str('title') ?? '',
+    xpReward: j.int_('xp_reward') ?? 0,
+    completed: j.bool_('completed') ?? false,
+    date: Dates.parseDate(j.str('date')) ?? Dates.today(),
+  );
 }
 
 class AchievementModel {
@@ -63,13 +63,13 @@ class AchievementModel {
   });
 
   factory AchievementModel.fromJson(Json j) => AchievementModel(
-        id: j.str('id') ?? '',
-        userId: j.str('user_id') ?? '',
-        title: j.str('title') ?? '',
-        description: j.str('description'),
-        xpReward: j.int_('xp_reward') ?? 0,
-        unlockedAt: Dates.parseDateTime(j.str('unlocked_at')) ?? DateTime.now(),
-      );
+    id: j.str('id') ?? '',
+    userId: j.str('user_id') ?? '',
+    title: j.str('title') ?? '',
+    description: j.str('description'),
+    xpReward: j.int_('xp_reward') ?? 0,
+    unlockedAt: Dates.parseDateTime(j.str('unlocked_at')) ?? DateTime.now(),
+  );
 }
 
 class TransactionModel {
@@ -100,24 +100,24 @@ class TransactionModel {
   });
 
   Json toJson() => {
-        'user_id': userId,
-        'type': type,
-        'amount': amount.round(), // BIGINT in DB
-        'category': category,
-        'date': Dates.iso(date),
-        if (incomeType != null) 'income_type': incomeType,
-        'note': note,
-      };
+    'user_id': userId,
+    'type': type,
+    'amount': amount.round(), // BIGINT in DB
+    'category': category,
+    'date': Dates.iso(date),
+    if (incomeType != null) 'income_type': incomeType,
+    'note': note,
+  };
 
   /// Used for UPDATE (no user_id, all editable fields).
   Json toUpdateJson() => {
-        'type': type,
-        'amount': amount.round(),
-        'category': category,
-        'date': Dates.iso(date),
-        'income_type': incomeType,
-        'note': note,
-      };
+    'type': type,
+    'amount': amount.round(),
+    'category': category,
+    'date': Dates.iso(date),
+    'income_type': incomeType,
+    'note': note,
+  };
 
   ReceiptGroupData? get receiptData => ReceiptGroupData.tryParse(note);
   bool get isReceiptGroup => receiptData != null;
@@ -138,24 +138,25 @@ class TransactionModel {
     DateTime? date,
     String? incomeType,
     String? note,
-  }) =>
-      TransactionModel(
-        id: id ?? this.id,
-        userId: userId ?? this.userId,
-        type: type ?? this.type,
-        amount: amount ?? this.amount,
-        category: category ?? this.category,
-        date: date ?? this.date,
-        incomeType: incomeType ?? this.incomeType,
-        note: note ?? this.note,
-      );
+  }) => TransactionModel(
+    id: id ?? this.id,
+    userId: userId ?? this.userId,
+    type: type ?? this.type,
+    amount: amount ?? this.amount,
+    category: category ?? this.category,
+    date: date ?? this.date,
+    incomeType: incomeType ?? this.incomeType,
+    note: note ?? this.note,
+  );
 
   factory TransactionModel.fromJson(Json j) {
     final rawCategory = j.str('category');
     var category = rawCategory;
     var note = j.str('note');
     // Legacy rows stored "Category — Note" in the category column.
-    if ((note == null || note.trim().isEmpty) && rawCategory != null && rawCategory.contains(' — ')) {
+    if ((note == null || note.trim().isEmpty) &&
+        rawCategory != null &&
+        rawCategory.contains(' — ')) {
       final parts = rawCategory.split(' — ');
       category = parts[0].trim();
       note = parts.sublist(1).join(' — ').trim();
@@ -182,18 +183,30 @@ class CareerEntry {
   final String title;
   final int xpEarned;
   final DateTime addedAt;
-  const CareerEntry({required this.id, required this.userId, required this.type, required this.title, required this.xpEarned, required this.addedAt});
+  const CareerEntry({
+    required this.id,
+    required this.userId,
+    required this.type,
+    required this.title,
+    required this.xpEarned,
+    required this.addedAt,
+  });
 
-  Json toJson() => {'user_id': userId, 'type': type, 'title': title, 'xp_earned': xpEarned};
+  Json toJson() => {
+    'user_id': userId,
+    'type': type,
+    'title': title,
+    'xp_earned': xpEarned,
+  };
 
   factory CareerEntry.fromJson(Json j) => CareerEntry(
-        id: j.str('id') ?? '',
-        userId: j.str('user_id') ?? '',
-        type: j.str('type') ?? '',
-        title: j.str('title') ?? '',
-        xpEarned: j.int_('xp_earned') ?? 0,
-        addedAt: Dates.parseDateTime(j.str('added_at')) ?? DateTime.now(),
-      );
+    id: j.str('id') ?? '',
+    userId: j.str('user_id') ?? '',
+    type: j.str('type') ?? '',
+    title: j.str('title') ?? '',
+    xpEarned: j.int_('xp_earned') ?? 0,
+    addedAt: Dates.parseDateTime(j.str('added_at')) ?? DateTime.now(),
+  );
 }
 
 class KnowledgeEntry {
@@ -205,18 +218,30 @@ class KnowledgeEntry {
   final String title;
   final int xpEarned;
   final DateTime addedAt;
-  const KnowledgeEntry({required this.id, required this.userId, required this.type, required this.title, required this.xpEarned, required this.addedAt});
+  const KnowledgeEntry({
+    required this.id,
+    required this.userId,
+    required this.type,
+    required this.title,
+    required this.xpEarned,
+    required this.addedAt,
+  });
 
-  Json toJson() => {'user_id': userId, 'type': type, 'title': title, 'xp_earned': xpEarned};
+  Json toJson() => {
+    'user_id': userId,
+    'type': type,
+    'title': title,
+    'xp_earned': xpEarned,
+  };
 
   factory KnowledgeEntry.fromJson(Json j) => KnowledgeEntry(
-        id: j.str('id') ?? '',
-        userId: j.str('user_id') ?? '',
-        type: j.str('type') ?? '',
-        title: j.str('title') ?? '',
-        xpEarned: j.int_('xp_earned') ?? 0,
-        addedAt: Dates.parseDateTime(j.str('added_at')) ?? DateTime.now(),
-      );
+    id: j.str('id') ?? '',
+    userId: j.str('user_id') ?? '',
+    type: j.str('type') ?? '',
+    title: j.str('title') ?? '',
+    xpEarned: j.int_('xp_earned') ?? 0,
+    addedAt: Dates.parseDateTime(j.str('added_at')) ?? DateTime.now(),
+  );
 }
 
 class HealthEntry {
@@ -229,26 +254,34 @@ class HealthEntry {
   final double? value;
   final int xpEarned;
   final DateTime date;
-  const HealthEntry({required this.id, required this.userId, required this.type, this.note, this.value, required this.xpEarned, required this.date});
+  const HealthEntry({
+    required this.id,
+    required this.userId,
+    required this.type,
+    this.note,
+    this.value,
+    required this.xpEarned,
+    required this.date,
+  });
 
   Json toJson() => {
-        'user_id': userId,
-        'type': type,
-        'note': note,
-        'value': value,
-        'xp_earned': xpEarned,
-        'date': Dates.iso(date),
-      };
+    'user_id': userId,
+    'type': type,
+    'note': note,
+    'value': value,
+    'xp_earned': xpEarned,
+    'date': Dates.iso(date),
+  };
 
   factory HealthEntry.fromJson(Json j) => HealthEntry(
-        id: j.str('id') ?? '',
-        userId: j.str('user_id') ?? '',
-        type: j.str('type') ?? '',
-        note: j.str('note'),
-        value: j.dbl('value'),
-        xpEarned: j.int_('xp_earned') ?? 0,
-        date: Dates.parseDate(j.str('date')) ?? Dates.today(),
-      );
+    id: j.str('id') ?? '',
+    userId: j.str('user_id') ?? '',
+    type: j.str('type') ?? '',
+    note: j.str('note'),
+    value: j.dbl('value'),
+    xpEarned: j.int_('xp_earned') ?? 0,
+    date: Dates.parseDate(j.str('date')) ?? Dates.today(),
+  );
 }
 
 class NetWorthEntry {
@@ -274,22 +307,22 @@ class NetWorthEntry {
 
   /// INSERT payload — no id so Supabase uses gen_random_uuid().
   Json toJson() => {
-        'user_id': userId,
-        'amount_idr': amountIdr.round(),
-        'label': label,
-        'source': source,
-        'wealth_rank': wealthRank,
-      };
+    'user_id': userId,
+    'amount_idr': amountIdr.round(),
+    'label': label,
+    'source': source,
+    'wealth_rank': wealthRank,
+  };
 
   factory NetWorthEntry.fromJson(Json j) => NetWorthEntry(
-        id: j.str('id') ?? '',
-        userId: j.str('user_id') ?? '',
-        amountIdr: j.dbl('amount_idr') ?? 0.0,
-        label: j.str('label'),
-        source: j.str('source') ?? 'manual',
-        wealthRank: j.str('wealth_rank') ?? 'Beginner',
-        recordedAt: Dates.parseDateTime(j.str('recorded_at')) ?? DateTime.now(),
-      );
+    id: j.str('id') ?? '',
+    userId: j.str('user_id') ?? '',
+    amountIdr: j.dbl('amount_idr') ?? 0.0,
+    label: j.str('label'),
+    source: j.str('source') ?? 'manual',
+    wealthRank: j.str('wealth_rank') ?? 'Beginner',
+    recordedAt: Dates.parseDateTime(j.str('recorded_at')) ?? DateTime.now(),
+  );
 }
 
 class FinancialTodo {
@@ -318,17 +351,17 @@ class FinancialTodo {
   });
 
   Json toJson() => {
-        'id': id,
-        'user_id': userId,
-        'title': title,
-        'description': desc,
-        'icon': icon,
-        'points': points,
-        'completed': completed,
-        'todo_type': isCustom ? 'custom' : 'preset',
-        'preset_id': presetId,
-        'todo_date': todoDate == null ? null : Dates.iso(todoDate!),
-      };
+    'id': id,
+    'user_id': userId,
+    'title': title,
+    'description': desc,
+    'icon': icon,
+    'points': points,
+    'completed': completed,
+    'todo_type': isCustom ? 'custom' : 'preset',
+    'preset_id': presetId,
+    'todo_date': todoDate == null ? null : Dates.iso(todoDate!),
+  };
 
   factory FinancialTodo.fromJson(Json j) {
     final type = j.str('todo_type') ?? 'custom';
@@ -353,15 +386,21 @@ class UserProfile {
   final String username;
   final String? avatarUrl;
   final DateTime createdAt;
-  const UserProfile({required this.id, required this.userId, required this.username, this.avatarUrl, required this.createdAt});
+  const UserProfile({
+    required this.id,
+    required this.userId,
+    required this.username,
+    this.avatarUrl,
+    required this.createdAt,
+  });
 
   factory UserProfile.fromJson(Json j) => UserProfile(
-        id: j.str('id') ?? '',
-        userId: j.str('user_id') ?? '',
-        username: j.str('username') ?? '',
-        avatarUrl: j.str('avatar_url'),
-        createdAt: Dates.parseDateTime(j.str('created_at')) ?? DateTime.now(),
-      );
+    id: j.str('id') ?? '',
+    userId: j.str('user_id') ?? '',
+    username: j.str('username') ?? '',
+    avatarUrl: j.str('avatar_url'),
+    createdAt: Dates.parseDateTime(j.str('created_at')) ?? DateTime.now(),
+  );
 }
 
 class UserStats {
@@ -388,14 +427,14 @@ class UserStats {
   int get totalXp => financialXp + habitXp + knowledgeXp;
 
   factory UserStats.fromJson(Json j) => UserStats(
-        id: j.str('id') ?? '',
-        userId: j.str('user_id') ?? '',
-        financialXp: j.int_('financial_xp') ?? 0,
-        careerXp: j.int_('career_xp') ?? 0,
-        habitXp: j.int_('habit_xp') ?? 0,
-        knowledgeXp: j.int_('knowledge_xp') ?? 0,
-        healthXp: j.int_('health_xp') ?? 0,
-      );
+    id: j.str('id') ?? '',
+    userId: j.str('user_id') ?? '',
+    financialXp: j.int_('financial_xp') ?? 0,
+    careerXp: j.int_('career_xp') ?? 0,
+    habitXp: j.int_('habit_xp') ?? 0,
+    knowledgeXp: j.int_('knowledge_xp') ?? 0,
+    healthXp: j.int_('health_xp') ?? 0,
+  );
 }
 
 /// A monthly bill presented as an RPG boss.
@@ -422,14 +461,19 @@ class FixedBill {
     this.bossTaunt,
   });
 
-  FixedBill copyWith({String? status, String? bossName, String? bossIcon, String? bossTaunt}) => FixedBill(
-        id: id,
-        name: name,
-        amount: amount,
-        dueDate: dueDate,
-        status: status ?? this.status,
-        bossName: bossName ?? this.bossName,
-        bossIcon: bossIcon ?? this.bossIcon,
-        bossTaunt: bossTaunt ?? this.bossTaunt,
-      );
+  FixedBill copyWith({
+    String? status,
+    String? bossName,
+    String? bossIcon,
+    String? bossTaunt,
+  }) => FixedBill(
+    id: id,
+    name: name,
+    amount: amount,
+    dueDate: dueDate,
+    status: status ?? this.status,
+    bossName: bossName ?? this.bossName,
+    bossIcon: bossIcon ?? this.bossIcon,
+    bossTaunt: bossTaunt ?? this.bossTaunt,
+  );
 }

@@ -11,17 +11,26 @@ class WalletState {
   final List<CustomCategory> incomeCategories;
   final List<CustomCategory> expenseCategories;
   final bool isLoaded;
-  const WalletState({this.pockets = const [], this.incomeCategories = const [], this.expenseCategories = const [], this.isLoaded = false});
+  const WalletState({
+    this.pockets = const [],
+    this.incomeCategories = const [],
+    this.expenseCategories = const [],
+    this.isLoaded = false,
+  });
 
-  List<CustomCategory> categories(String txType) => txType == 'income' ? incomeCategories : expenseCategories;
+  List<CustomCategory> categories(String txType) =>
+      txType == 'income' ? incomeCategories : expenseCategories;
 
-  WalletState copyWith({List<WalletPocket>? pockets, List<CustomCategory>? incomeCategories, List<CustomCategory>? expenseCategories}) =>
-      WalletState(
-        pockets: pockets ?? this.pockets,
-        incomeCategories: incomeCategories ?? this.incomeCategories,
-        expenseCategories: expenseCategories ?? this.expenseCategories,
-        isLoaded: isLoaded,
-      );
+  WalletState copyWith({
+    List<WalletPocket>? pockets,
+    List<CustomCategory>? incomeCategories,
+    List<CustomCategory>? expenseCategories,
+  }) => WalletState(
+    pockets: pockets ?? this.pockets,
+    incomeCategories: incomeCategories ?? this.incomeCategories,
+    expenseCategories: expenseCategories ?? this.expenseCategories,
+    isLoaded: isLoaded,
+  );
 }
 
 /// Pockets + custom categories, with note-encoded wallet ids.
@@ -45,16 +54,25 @@ class WalletStore extends ChangeNotifier {
   }
 
   void reload() {
-    _set(WalletState(
-      pockets: WalletPocketService.getPockets(),
-      incomeCategories: CustomCategoryService.getCategories(CategoryTxType.income),
-      expenseCategories: CustomCategoryService.getCategories(CategoryTxType.expense),
-      isLoaded: true,
-    ));
+    _set(
+      WalletState(
+        pockets: WalletPocketService.getPockets(),
+        incomeCategories: CustomCategoryService.getCategories(
+          CategoryTxType.income,
+        ),
+        expenseCategories: CustomCategoryService.getCategories(
+          CategoryTxType.expense,
+        ),
+        isLoaded: true,
+      ),
+    );
   }
 
   /// Pocket balance = initial balance + income − expense of transactions tagged to it.
-  double getPocketBalance(String pocketId, List<TransactionModel> transactions) {
+  double getPocketBalance(
+    String pocketId,
+    List<TransactionModel> transactions,
+  ) {
     var balance = 0.0;
     for (final p in _state.pockets) {
       if (p.id == pocketId) balance = p.initialBalance;
@@ -70,23 +88,51 @@ class WalletStore extends ChangeNotifier {
     return balance;
   }
 
-  void addPocket(String name, String emoji, Color color, double initialBalance, [AccountType type = AccountType.cash]) {
-    _set(_state.copyWith(pockets: WalletPocketService.addPocket(name, emoji, color, initialBalance, type)));
+  void addPocket(
+    String name,
+    String emoji,
+    Color color,
+    double initialBalance, [
+    AccountType type = AccountType.cash,
+  ]) {
+    _set(
+      _state.copyWith(
+        pockets: WalletPocketService.addPocket(
+          name,
+          emoji,
+          color,
+          initialBalance,
+          type,
+        ),
+      ),
+    );
   }
 
-  void updatePocket(WalletPocket pocket) => _set(_state.copyWith(pockets: WalletPocketService.upsertPocket(pocket)));
+  void updatePocket(WalletPocket pocket) =>
+      _set(_state.copyWith(pockets: WalletPocketService.upsertPocket(pocket)));
 
-  void deletePocket(String id) => _set(_state.copyWith(pockets: WalletPocketService.deletePocket(id)));
+  void deletePocket(String id) =>
+      _set(_state.copyWith(pockets: WalletPocketService.deletePocket(id)));
 
   void _reloadCategories() {
-    _set(_state.copyWith(
-      incomeCategories: CustomCategoryService.getCategories(CategoryTxType.income),
-      expenseCategories: CustomCategoryService.getCategories(CategoryTxType.expense),
-    ));
+    _set(
+      _state.copyWith(
+        incomeCategories: CustomCategoryService.getCategories(
+          CategoryTxType.income,
+        ),
+        expenseCategories: CustomCategoryService.getCategories(
+          CategoryTxType.expense,
+        ),
+      ),
+    );
   }
 
   void addCategory(String name, String emoji, String txType) {
-    CustomCategoryService.addCategory(name, emoji, txType == 'income' ? CategoryTxType.income : CategoryTxType.expense);
+    CustomCategoryService.addCategory(
+      name,
+      emoji,
+      txType == 'income' ? CategoryTxType.income : CategoryTxType.expense,
+    );
     _reloadCategories();
   }
 
@@ -96,7 +142,10 @@ class WalletStore extends ChangeNotifier {
   }
 
   void deleteCategory(String id, String txType) {
-    CustomCategoryService.deleteCategory(id, txType == 'income' ? CategoryTxType.income : CategoryTxType.expense);
+    CustomCategoryService.deleteCategory(
+      id,
+      txType == 'income' ? CategoryTxType.income : CategoryTxType.expense,
+    );
     _reloadCategories();
   }
 
@@ -116,7 +165,8 @@ class WalletStore extends ChangeNotifier {
     return _walletPrefix.firstMatch(note)?.group(1) ?? '';
   }
 
-  static String decodeNote(String? note) => note?.replaceFirst(_walletPrefix, '') ?? '';
+  static String decodeNote(String? note) =>
+      note?.replaceFirst(_walletPrefix, '') ?? '';
 }
 
 class QuickTransactionSuggestion {
@@ -125,7 +175,13 @@ class QuickTransactionSuggestion {
   final double? amount;
   final DateTime date;
   final String description;
-  const QuickTransactionSuggestion(this.type, this.category, this.amount, this.date, this.description);
+  const QuickTransactionSuggestion(
+    this.type,
+    this.category,
+    this.amount,
+    this.date,
+    this.description,
+  );
 }
 
 /// Fast local interpretation of conversational Quick Record input ("makan siang 25rb").
@@ -137,21 +193,53 @@ class QuickTransactionParser {
     final text = input.trim();
     final lower = text.toLowerCase();
     final type = _detectType(lower);
-    return QuickTransactionSuggestion(type, _detectCategory(lower, type), _detectAmount(lower), _detectDate(lower, n), _extractDescription(text));
+    return QuickTransactionSuggestion(
+      type,
+      _detectCategory(lower, type),
+      _detectAmount(lower),
+      _detectDate(lower, n),
+      _extractDescription(text),
+    );
   }
 
   /// Short keywords ("tol", "air", "bus") must be whole words, or "tolong" and "airpods" would match.
-  static bool _containsAny(String text, List<String> terms) => terms.any((term) {
+  static bool _containsAny(String text, List<String> terms) =>
+      terms.any((term) {
         if (term.length <= 3) {
-          return RegExp('(^|[^a-z])${RegExp.escape(term)}([^a-z]|\$)').hasMatch(text);
+          return RegExp(
+            '(^|[^a-z])${RegExp.escape(term)}([^a-z]|\$)',
+          ).hasMatch(text);
         }
         return text.contains(term);
       });
 
   static String _detectType(String text) {
-    if (_containsAny(text, ['menabung', 'nabung', 'masuk tabungan', 'simpan ke tabungan'])) return 'saving';
-    if (_containsAny(text, ['investasi', 'beli saham', 'reksadana', 'crypto', 'deposito'])) return 'investment';
-    if (_containsAny(text, ['gajian', 'gaji', 'dapat bonus', 'terima bonus', 'dibayar', 'pemasukan', 'pendapatan', 'uang masuk', 'fee freelance'])) {
+    if (_containsAny(text, [
+      'menabung',
+      'nabung',
+      'masuk tabungan',
+      'simpan ke tabungan',
+    ]))
+      return 'saving';
+    if (_containsAny(text, [
+      'investasi',
+      'beli saham',
+      'reksadana',
+      'crypto',
+      'deposito',
+    ]))
+      return 'investment';
+    if (_containsAny(text, [
+      'gajian',
+      'gaji',
+      'dapat bonus',
+      'terima bonus',
+      'dibayar',
+      'pemasukan',
+      'pendapatan',
+      'uang masuk',
+      'fee freelance',
+    ])) {
       return 'income';
     }
     return 'expense';
@@ -160,27 +248,79 @@ class QuickTransactionParser {
   static String _detectCategory(String text, String type) {
     if (type == 'income') {
       if (text.contains('bonus')) return 'Bonus';
-      if (_containsAny(text, ['freelance', 'proyek', 'project', 'fee'])) return 'Freelance';
+      if (_containsAny(text, ['freelance', 'proyek', 'project', 'fee']))
+        return 'Freelance';
       return 'Gaji';
     }
     if (type == 'saving') return 'Tabungan';
     if (type == 'investment') return 'Investasi';
     // Meals all land in the built-in "Makanan" category so budgets and quests count them.
-    if (_containsAny(text, ['sarapan', 'breakfast', 'makan', 'lunch', 'dinner', 'nasi goreng', 'nasi padang', 'warteg', 'minum', 'kopi', 'restoran', 'restaurant', 'cafe', 'jajan'])) {
+    if (_containsAny(text, [
+      'sarapan',
+      'breakfast',
+      'makan',
+      'lunch',
+      'dinner',
+      'nasi goreng',
+      'nasi padang',
+      'warteg',
+      'minum',
+      'kopi',
+      'restoran',
+      'restaurant',
+      'cafe',
+      'jajan',
+    ])) {
       return 'Makanan';
     }
-    if (_containsAny(text, ['grab', 'gojek', 'bensin', 'parkir', 'tol', 'bus', 'kereta', 'taksi'])) return 'Transport';
-    if (_containsAny(text, ['dokter', 'obat', 'apotek', 'rumah sakit', 'vitamin'])) return 'Kesehatan';
-    if (_containsAny(text, ['listrik', 'internet', 'wifi', 'pdam', 'tagihan air', 'pulsa', 'tagihan', 'sewa'])) return 'Tagihan';
-    if (_containsAny(text, ['film', 'bioskop', 'game', 'konser'])) return 'Hiburan';
+    if (_containsAny(text, [
+      'grab',
+      'gojek',
+      'bensin',
+      'parkir',
+      'tol',
+      'bus',
+      'kereta',
+      'taksi',
+    ]))
+      return 'Transport';
+    if (_containsAny(text, [
+      'dokter',
+      'obat',
+      'apotek',
+      'rumah sakit',
+      'vitamin',
+    ]))
+      return 'Kesehatan';
+    if (_containsAny(text, [
+      'listrik',
+      'internet',
+      'wifi',
+      'pdam',
+      'tagihan air',
+      'pulsa',
+      'tagihan',
+      'sewa',
+    ]))
+      return 'Tagihan';
+    if (_containsAny(text, ['film', 'bioskop', 'game', 'konser']))
+      return 'Hiburan';
     return 'Lainnya';
   }
 
-  static final RegExp _compactAmount = RegExp(r'(?:rp\s*)?(\d+(?:[.,]\d+)?)\s*(rb|ribu|k|jt|juta)\b', caseSensitive: false);
-  static final RegExp _rupiahAmount = RegExp(r'\brp\s*([0-9][0-9.,]*)', caseSensitive: false);
+  static final RegExp _compactAmount = RegExp(
+    r'(?:rp\s*)?(\d+(?:[.,]\d+)?)\s*(rb|ribu|k|jt|juta)\b',
+    caseSensitive: false,
+  );
+  static final RegExp _rupiahAmount = RegExp(
+    r'\brp\s*([0-9][0-9.,]*)',
+    caseSensitive: false,
+  );
 
   /// A bare amount: "25000" or "25.000" (small numbers like "2 porsi" are quantities, not money).
-  static final RegExp _plainAmount = RegExp(r'(?<![\d.,])(\d{1,3}(?:\.\d{3})+|\d{4,})(?![\d.,])');
+  static final RegExp _plainAmount = RegExp(
+    r'(?<![\d.,])(\d{1,3}(?:\.\d{3})+|\d{4,})(?![\d.,])',
+  );
 
   static double? _detectAmount(String text) {
     final c = _compactAmount.firstMatch(text);
@@ -216,10 +356,19 @@ class QuickTransactionParser {
       '',
     );
     result = result.replaceAll(
-      RegExp(r'(?:\s+(?:seharga|harga|sebesar))?\s*(?:rp\s*)?\d+(?:[.,]\d+)?\s*(?:rb|ribu|k|jt|juta)?\b', caseSensitive: false),
+      RegExp(
+        r'(?:\s+(?:seharga|harga|sebesar))?\s*(?:rp\s*)?\d+(?:[.,]\d+)?\s*(?:rb|ribu|k|jt|juta)?\b',
+        caseSensitive: false,
+      ),
       ' ',
     );
-    result = result.replaceAll(RegExp(r'\b(?:tadi\s+(?:pagi|siang|sore|malam)|hari ini|kemarin)\b', caseSensitive: false), ' ');
+    result = result.replaceAll(
+      RegExp(
+        r'\b(?:tadi\s+(?:pagi|siang|sore|malam)|hari ini|kemarin)\b',
+        caseSensitive: false,
+      ),
+      ' ',
+    );
     result = result.replaceAll(RegExp(r'\s+'), ' ').trim();
     return result.isEmpty ? input.trim() : result;
   }
@@ -229,7 +378,11 @@ class TransactionRecordingResult {
   final int xpEarned;
   final String? reachedTier;
   final UserStats? updatedStats;
-  const TransactionRecordingResult({required this.xpEarned, this.reachedTier, this.updatedStats});
+  const TransactionRecordingResult({
+    required this.xpEarned,
+    this.reachedTier,
+    this.updatedStats,
+  });
 }
 
 /// Canonical construction and persistence path for every recorded transaction.
@@ -264,19 +417,23 @@ class TransactionComposer {
   }
 
   /// Money movements are not reward evidence: only server-validated review/learning awards XP.
-  static Future<TransactionRecordingResult> record(TransactionModel transaction, int currentFinancialXp) async {
+  static Future<TransactionRecordingResult> record(
+    TransactionModel transaction,
+    int currentFinancialXp,
+  ) async {
     await persist(transaction);
     return const TransactionRecordingResult(xpEarned: 0);
   }
 
   /// The single database gateway for newly-created transactions.
-  static Future<void> persist(TransactionModel transaction) => UserStatsService.addTransaction(transaction);
+  static Future<void> persist(TransactionModel transaction) =>
+      UserStatsService.addTransaction(transaction);
 
   static String defaultCategory(String type) => switch (type) {
-        'income' => 'Pemasukan',
-        'expense' => 'Pengeluaran',
-        'saving' => 'Tabungan',
-        'investment' => 'Investasi',
-        _ => 'Lain-lain',
-      };
+    'income' => 'Pemasukan',
+    'expense' => 'Pengeluaran',
+    'saving' => 'Tabungan',
+    'investment' => 'Investasi',
+    _ => 'Lain-lain',
+  };
 }

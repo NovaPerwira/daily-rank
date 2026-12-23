@@ -27,8 +27,19 @@ class BossBattleStore extends ChangeNotifier {
     _started = true;
     final now = DateTime.now();
     _set([
-      FixedBill(id: newId(), name: 'Internet Provider', amount: 350000, dueDate: now.add(const Duration(days: 3))),
-      FixedBill(id: newId(), name: 'Listrik (PLN)', amount: 500000, dueDate: now.subtract(const Duration(days: 1)), status: 'overdue'),
+      FixedBill(
+        id: newId(),
+        name: 'Internet Provider',
+        amount: 350000,
+        dueDate: now.add(const Duration(days: 3)),
+      ),
+      FixedBill(
+        id: newId(),
+        name: 'Listrik (PLN)',
+        amount: 500000,
+        dueDate: now.subtract(const Duration(days: 1)),
+        status: 'overdue',
+      ),
     ]);
     _applyAttacks();
     _loadBossProfiles();
@@ -38,38 +49,64 @@ class BossBattleStore extends ChangeNotifier {
     for (final boss in List.of(_bosses)) {
       if (boss.bossName != null) continue;
       try {
-        final p = await AiQuestService.generateBossProfile(boss.name, boss.amount);
+        final p = await AiQuestService.generateBossProfile(
+          boss.name,
+          boss.amount,
+        );
         _set([
           for (final b in _bosses)
-            if (b.id == boss.id) b.copyWith(bossName: p['bossName'], bossIcon: p['bossIcon'], bossTaunt: p['bossTaunt']) else b,
+            if (b.id == boss.id)
+              b.copyWith(
+                bossName: p['bossName'],
+                bossIcon: p['bossIcon'],
+                bossTaunt: p['bossTaunt'],
+              )
+            else
+              b,
         ]);
       } catch (e) {
-        debugPrint('BossBattle: failed to load boss profile for ${boss.name}: $e');
+        debugPrint(
+          'BossBattle: failed to load boss profile for ${boss.name}: $e',
+        );
       }
     }
   }
 
   void _applyAttacks() {
     final now = DateTime.now();
-    _set([for (final b in _bosses) if (b.status == 'pending' && b.dueDate.isBefore(now)) b.copyWith(status: 'overdue') else b]);
+    _set([
+      for (final b in _bosses)
+        if (b.status == 'pending' && b.dueDate.isBefore(now))
+          b.copyWith(status: 'overdue')
+        else
+          b,
+    ]);
   }
 
   Future<void> defeatBoss(FixedBill boss) async {
     final userId = AuthStore.current.userId;
     if (userId == null) return;
     // Paying the bill records an expense transaction.
-    await TransactionComposer.persist(TransactionModel(
-      id: newId(),
-      userId: userId,
-      type: 'expense',
-      amount: boss.amount,
-      category: 'Tagihan - ${boss.name}',
-      date: DateTime.now(),
-    ));
+    await TransactionComposer.persist(
+      TransactionModel(
+        id: newId(),
+        userId: userId,
+        type: 'expense',
+        amount: boss.amount,
+        category: 'Tagihan - ${boss.name}',
+        date: DateTime.now(),
+      ),
+    );
     // Paying a real bill is a money habit: once per bill per month.
     final n = DateTime.now();
-    await JourneyStore.claim('boss:${boss.id}:${n.year}-${n.month.toString().padLeft(2, '0')}', 50);
-    _set([for (final b in _bosses) if (b.id == boss.id) b.copyWith(status: 'defeated') else b]);
+    await JourneyStore.claim(
+      'boss:${boss.id}:${n.year}-${n.month.toString().padLeft(2, '0')}',
+      50,
+    );
+    _set([
+      for (final b in _bosses)
+        if (b.id == boss.id) b.copyWith(status: 'defeated') else b,
+    ]);
     await AuthStore.instance.refreshStats();
   }
 }

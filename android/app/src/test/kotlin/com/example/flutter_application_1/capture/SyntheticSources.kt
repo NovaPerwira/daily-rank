@@ -14,6 +14,9 @@ object SyntheticSources {
     const val COMMERCE = "synthetic.test.commerce"
     const val UNLISTED = "synthetic.test.unlisted"
 
+    /** Every synthetic package, for settings in which the user picked all apps. */
+    val ALL = setOf(BANK, WALLET, COMMERCE, UNLISTED)
+
     private fun t(
         id: String,
         pattern: String,

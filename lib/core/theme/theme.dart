@@ -25,7 +25,10 @@ class ThemeStore extends ChangeNotifier {
 
   void init() {
     final raw = Prefs.getString(_key);
-    mode = AppThemeMode.values.firstWhere((e) => e.name == raw, orElse: () => AppThemeMode.system);
+    mode = AppThemeMode.values.firstWhere(
+      (e) => e.name == raw,
+      orElse: () => AppThemeMode.system,
+    );
   }
 
   void set(AppThemeMode m) {
@@ -35,10 +38,10 @@ class ThemeStore extends ChangeNotifier {
   }
 
   bool isDark(Brightness platform) => switch (mode) {
-        AppThemeMode.system => platform == Brightness.dark,
-        AppThemeMode.light => false,
-        AppThemeMode.dark => true,
-      };
+    AppThemeMode.system => platform == Brightness.dark,
+    AppThemeMode.light => false,
+    AppThemeMode.dark => true,
+  };
 }
 
 /// Dark hero headers register here so status-bar icons stay light on them.
@@ -50,8 +53,13 @@ class DarkHeaderState {
 const String appFontFamily = 'Poppins';
 
 TextTheme _textTheme() {
-  TextStyle s(double size, FontWeight w, Color c, {double? ls}) =>
-      TextStyle(fontFamily: appFontFamily, fontSize: size, fontWeight: w, color: c, letterSpacing: ls);
+  TextStyle s(double size, FontWeight w, Color c, {double? ls}) => TextStyle(
+    fontFamily: appFontFamily,
+    fontSize: size,
+    fontWeight: w,
+    color: c,
+    letterSpacing: ls,
+  );
   return TextTheme(
     displayLarge: s(34, FontWeight.w800, AppColors.textPrimary, ls: 0.2),
     displayMedium: s(28, FontWeight.w800, AppColors.textPrimary, ls: 0.2),
@@ -65,7 +73,11 @@ TextTheme _textTheme() {
     bodyLarge: s(15, FontWeight.w400, AppColors.textPrimary),
     bodyMedium: s(14, FontWeight.w400, AppColors.textSecondary),
     bodySmall: s(12, FontWeight.w400, AppColors.textMuted),
-    labelLarge: TextStyle(fontFamily: appFontFamily, fontSize: 16, fontWeight: FontWeight.w600),
+    labelLarge: TextStyle(
+      fontFamily: appFontFamily,
+      fontSize: 16,
+      fontWeight: FontWeight.w600,
+    ),
     labelMedium: s(13, FontWeight.w500, AppColors.textSecondary),
     labelSmall: s(11, FontWeight.w500, AppColors.textMuted),
   );
@@ -92,7 +104,9 @@ ColorScheme _colorScheme(Palette p) {
     outline: p.cardBorder,
     outlineVariant: p.cardBorder,
     onSurfaceVariant: p.textSecondary,
-    inverseSurface: p.isDark ? const Color(0xFFF4F1FA) : const Color(0xFF2A2238),
+    inverseSurface: p.isDark
+        ? const Color(0xFFF4F1FA)
+        : const Color(0xFF2A2238),
     onInverseSurface: p.isDark ? const Color(0xFF1D1530) : Colors.white,
     inversePrimary: p.primaryLight,
     scrim: Colors.black,
@@ -123,26 +137,47 @@ ThemeData buildAppTheme(bool dark) {
       foregroundColor: p.textPrimary,
       elevation: 0,
       scrolledUnderElevation: 0,
-      systemOverlayStyle: dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+      systemOverlayStyle: dark
+          ? SystemUiOverlayStyle.light
+          : SystemUiOverlayStyle.dark,
     ),
-    dialogTheme: DialogThemeData(backgroundColor: p.card, surfaceTintColor: Colors.transparent, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
-    bottomSheetTheme: BottomSheetThemeData(backgroundColor: p.card, surfaceTintColor: Colors.transparent),
+    dialogTheme: DialogThemeData(
+      backgroundColor: p.card,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: p.card,
+      surfaceTintColor: Colors.transparent,
+    ),
     snackBarTheme: SnackBarThemeData(
       backgroundColor: p.surface,
-      contentTextStyle: TextStyle(fontFamily: appFontFamily, color: p.textPrimary),
+      contentTextStyle: TextStyle(
+        fontFamily: appFontFamily,
+        color: p.textPrimary,
+      ),
       actionTextColor: p.primary,
       behavior: SnackBarBehavior.floating,
     ),
     progressIndicatorTheme: ProgressIndicatorThemeData(color: p.primary),
-    textSelectionTheme: TextSelectionThemeData(cursorColor: p.primary, selectionColor: p.primary.al(0.3), selectionHandleColor: p.primary),
-    datePickerTheme: DatePickerThemeData(backgroundColor: p.card, surfaceTintColor: Colors.transparent),
+    textSelectionTheme: TextSelectionThemeData(
+      cursorColor: p.primary,
+      selectionColor: p.primary.al(0.3),
+      selectionHandleColor: p.primary,
+    ),
+    datePickerTheme: DatePickerThemeData(
+      backgroundColor: p.card,
+      surfaceTintColor: Colors.transparent,
+    ),
     timePickerTheme: TimePickerThemeData(backgroundColor: p.fill),
-    pageTransitionsTheme: const PageTransitionsTheme(builders: {
-      TargetPlatform.android: CupertinoPageTransitionsBuilder(),
-      TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-      TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
-      TargetPlatform.windows: CupertinoPageTransitionsBuilder(),
-      TargetPlatform.linux: CupertinoPageTransitionsBuilder(),
-    }),
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.windows: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.linux: CupertinoPageTransitionsBuilder(),
+      },
+    ),
   );
 }

@@ -14,7 +14,13 @@ class FinancialProgress {
   final int xp;
   final int xpToNext;
   final double progress;
-  const FinancialProgress(this.tier, this.nextTier, this.xp, this.xpToNext, this.progress);
+  const FinancialProgress(
+    this.tier,
+    this.nextTier,
+    this.xp,
+    this.xpToNext,
+    this.progress,
+  );
 }
 
 /// The single progression model used by the active finance experience.
@@ -39,11 +45,18 @@ class FinancialProgression {
       if (safeXp >= tiers[i].minimumXp) index = i;
     }
     final tier = tiers[index];
-    if (index + 1 >= tiers.length) return FinancialProgress(tier, null, safeXp, 0, 1.0);
+    if (index + 1 >= tiers.length)
+      return FinancialProgress(tier, null, safeXp, 0, 1.0);
     final next = tiers[index + 1];
     final span = next.minimumXp - tier.minimumXp;
     final earned = safeXp - tier.minimumXp;
-    return FinancialProgress(tier, next, safeXp, next.minimumXp - safeXp, (earned / span).clamp(0.0, 1.0));
+    return FinancialProgress(
+      tier,
+      next,
+      safeXp,
+      next.minimumXp - safeXp,
+      (earned / span).clamp(0.0, 1.0),
+    );
   }
 }
 
@@ -55,7 +68,15 @@ class RankInfo {
   final Color color;
   final Color glowColor;
   final String emoji;
-  const RankInfo(this.name, this.shortName, this.minXp, this.maxXp, this.color, this.glowColor, this.emoji);
+  const RankInfo(
+    this.name,
+    this.shortName,
+    this.minXp,
+    this.maxXp,
+    this.color,
+    this.glowColor,
+    this.emoji,
+  );
 }
 
 /// The one XP ladder of the app. It measures habits and learning (recording, reviewing, lessons), NOT the
@@ -64,14 +85,78 @@ class RankConfig {
   RankConfig._();
 
   static const ranks = [
-    RankInfo('Pemula', 'PM', 0, 999, AppColors.rankWarrior, Color(0x408B8B8B), '🌱'),
-    RankInfo('Pencatat', 'PC', 1000, 1999, AppColors.rankElite, Color(0x404CAF50), '🧾'),
-    RankInfo('Pengatur', 'PG', 2000, 2999, AppColors.rankMaster, Color(0x402196F3), '📊'),
-    RankInfo('Penabung', 'PN', 3000, 4499, AppColors.rankGrandmaster, Color(0x409C27B0), '🐷'),
-    RankInfo('Investor', 'IV', 4500, 5999, AppColors.rankEpic, Color(0x40FF9800), '📈'),
-    RankInfo('Pembangun Aset', 'PA', 6000, 7999, AppColors.rankLegend, Color(0x40F44336), '🏗️'),
-    RankInfo('Ahli Kebiasaan', 'AK', 8000, 9999, AppColors.rankMythic, Color(0x40E91E63), '🗝️'),
-    RankInfo('Master Kebiasaan', 'MK', 10000, 999999, AppColors.rankMythicalGlory, Color(0x40FFD700), '👑'),
+    RankInfo(
+      'Pemula',
+      'PM',
+      0,
+      999,
+      AppColors.rankWarrior,
+      Color(0x408B8B8B),
+      '🌱',
+    ),
+    RankInfo(
+      'Pencatat',
+      'PC',
+      1000,
+      1999,
+      AppColors.rankElite,
+      Color(0x404CAF50),
+      '🧾',
+    ),
+    RankInfo(
+      'Pengatur',
+      'PG',
+      2000,
+      2999,
+      AppColors.rankMaster,
+      Color(0x402196F3),
+      '📊',
+    ),
+    RankInfo(
+      'Penabung',
+      'PN',
+      3000,
+      4499,
+      AppColors.rankGrandmaster,
+      Color(0x409C27B0),
+      '🐷',
+    ),
+    RankInfo(
+      'Investor',
+      'IV',
+      4500,
+      5999,
+      AppColors.rankEpic,
+      Color(0x40FF9800),
+      '📈',
+    ),
+    RankInfo(
+      'Pembangun Aset',
+      'PA',
+      6000,
+      7999,
+      AppColors.rankLegend,
+      Color(0x40F44336),
+      '🏗️',
+    ),
+    RankInfo(
+      'Ahli Kebiasaan',
+      'AK',
+      8000,
+      9999,
+      AppColors.rankMythic,
+      Color(0x40E91E63),
+      '🗝️',
+    ),
+    RankInfo(
+      'Master Kebiasaan',
+      'MK',
+      10000,
+      999999,
+      AppColors.rankMythicalGlory,
+      Color(0x40FFD700),
+      '👑',
+    ),
   ];
 
   static RankInfo getRankInfo(int xp) {

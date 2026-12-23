@@ -65,6 +65,7 @@ class _CloudSyncScreenState extends State<CloudSyncScreen> {
   Future<void> _enable() async {
     final choice = await showModalBottomSheet<bool>(
       context: context,
+      useRootNavigator: true, // above the shell bottom bar
       isScrollControlled: true,
       backgroundColor: AppColors.surface,
       builder: (_) => const _OptInSheet(),

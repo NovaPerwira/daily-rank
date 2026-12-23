@@ -7,14 +7,17 @@ import '../../core/api/ledger_models.dart';
 import '../../core/api/money.dart';
 import '../../core/api/postgrest_gateway.dart';
 import '../../core/api/supabase_accounts_api.dart';
+import '../../core/demo/demo.dart';
 import '../../core/model/pocket_category.dart';
 import '../../core/nav/nav.dart';
 import '../../core/services/local_stores.dart';
 import '../../core/model/models.dart';
 import '../../core/services/user_stats_service.dart';
 import '../../core/ui/components.dart';
+import '../../core/ui/subnav.dart';
 import '../../core/util/format.dart';
 import '../auth/auth_store.dart';
+import '../importer/inbox.dart';
 import 'device_account_mapper.dart';
 import 'money_text.dart';
 
@@ -56,7 +59,10 @@ class AccountsScreen extends StatefulWidget {
 
 class _AccountsScreenState extends State<AccountsScreen> {
   late final AccountsApi _api =
-      widget.api ?? SupabaseAccountsApi(const SupabasePostgrestGateway());
+      widget.api ??
+      (kDemo
+          ? DemoAccountsApi()
+          : SupabaseAccountsApi(const SupabasePostgrestGateway()));
   List<WalletPocket> _pockets() =>
       (widget.devicePockets ?? WalletPocketService.getPockets)();
   DateTime _today() => (widget.now ?? DateTime.now)();
@@ -110,6 +116,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
   Future<void> _openForm({LedgerAccount? account}) async {
     final saved = await showModalBottomSheet<bool>(
       context: context,
+      useRootNavigator: true, // above the shell bottom bar
       isScrollControlled: true,
       backgroundColor: AppColors.surface,
       builder: (_) => _AccountForm(api: _api, account: account),
@@ -123,6 +130,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
   ) async {
     final go = await showModalBottomSheet<bool>(
       context: context,
+      useRootNavigator: true, // above the shell bottom bar
       isScrollControlled: true,
       backgroundColor: AppColors.surface,
       builder: (_) => _UploadPreview(items: items, problems: problems),
@@ -169,35 +177,71 @@ class _AccountsScreenState extends State<AccountsScreen> {
       body: RefreshIndicator(
         onRefresh: _load,
         child: ListView(
-          padding: EdgeInsets.fromLTRB(16, MediaQuery.of(context).padding.top + 16, 16, 40),
+          padding: EdgeInsets.fromLTRB(
+            16,
+            MediaQuery.of(context).padding.top + 16,
+            16,
+            40,
+          ),
           children: [
-            Row(children: [
-              Text('Rekening', style: TextStyle(color: AppColors.textPrimary, fontSize: 26, fontWeight: FontWeight.w700)),
-              const SizedBox(width: 8),
-              if (accounts != null)
-                InkWell(
-                  onTap: () => _openForm(),
-                  borderRadius: BorderRadius.circular(20),
-                  child: Container(
-                    width: 24,
-                    height: 24,
-                    decoration: BoxDecoration(color: AppColors.primary, shape: BoxShape.circle),
-                    child: const Icon(Icons.add_rounded, color: Colors.white, size: 18),
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Catatan',
+                        style: TextStyle(
+                          color: AppColors.textPrimary,
+                          fontSize: 28,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.8,
+                        ),
+                      ),
+                      Text(
+                        'Saldo dan kecocokan tiap rekening',
+                        style: TextStyle(
+                          color: AppColors.textSecondary,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-            ]),
+                if (accounts != null)
+                  Tooltip(
+                    message: 'Tambah rekening',
+                    child: GestureDetector(
+                      onTap: () => _openForm(),
+                      child: Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: AppColors.card,
+                          shape: BoxShape.circle,
+                          boxShadow: softShadow(),
+                        ),
+                        child: Icon(
+                          Icons.add_rounded,
+                          color: AppColors.textPrimary,
+                          size: 22,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
             const SizedBox(height: 14),
-            if (accounts != null && accounts.isNotEmpty)
-              SizedBox(
-                height: 118,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: accounts.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 12),
-                  itemBuilder: (_, i) => _AccountCard(account: accounts[i], selected: i == 0, onTap: () => _openForm(account: accounts[i])),
-                ),
-              ),
-            if (accounts != null && accounts.isNotEmpty) const SizedBox(height: 20),
+            CatatanSubnav(
+              current: Routes.accounts,
+              waiting: InboxStore.instance.pendingOnly,
+            ),
+            const SizedBox(height: 14),
+            if (accounts != null && accounts.isNotEmpty) ...[
+              _TotalCard(assets: assets, debts: debts),
+              const SizedBox(height: 18),
+            ],
             if (_loading && accounts == null) const _Skeleton(),
             if (_error != null) _ErrorCard(error: _error!, onRetry: _load),
             if (accounts != null && (pending.isNotEmpty || problems.isNotEmpty))
@@ -230,7 +274,8 @@ class _AccountsScreenState extends State<AccountsScreen> {
                 accounts: debts,
                 onTap: (a) => _openForm(account: a),
               ),
-            if (accounts != null && widget.api == null) const _RecentTransactions(),
+            if (accounts != null && widget.api == null)
+              const _RecentTransactions(),
             const SizedBox(height: 16),
             if (accounts != null)
               PrimaryButton('Tambah rekening', onPressed: () => _openForm()),
@@ -365,10 +410,13 @@ class _Group extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.only(left: 4, bottom: 8),
-          child: AccentHeader(
+          child: Text(
             title,
-            color: AppColors.primary,
-            letterSpacing: 0.5,
+            style: TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
         AppCard(
@@ -385,10 +433,105 @@ class _Group extends StatelessWidget {
   );
 }
 
+/// "Total aset" with the debt under it; only accounts whose balance the server returned are summed.
+class _TotalCard extends StatelessWidget {
+  final List<LedgerAccount> assets;
+  final List<LedgerAccount> debts;
+  const _TotalCard({required this.assets, required this.debts});
+
+  @override
+  Widget build(BuildContext context) {
+    final total = assets.fold<int>(0, (a, e) => a + (e.balance?.minor ?? 0));
+    final owed = debts
+        .fold<int>(0, (a, e) => a + (e.balance?.minor ?? 0))
+        .abs();
+    return AppCard(
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Total aset',
+            style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            formatMoney(Money.ofMinor(total)),
+            style: TextStyle(
+              color: AppColors.textPrimary,
+              fontSize: 28,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.6,
+            ),
+          ),
+          if (owed > 0) ...[
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Text(
+                  'Total utang  ',
+                  style: TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 11,
+                  ),
+                ),
+                Text(
+                  formatMoney(Money.ofMinor(owed)),
+                  style: TextStyle(
+                    color: AppColors.danger,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 class _AccountRow extends StatelessWidget {
   final LedgerAccount account;
   final VoidCallback onTap;
   const _AccountRow({required this.account, required this.onTap});
+
+  (IconData, Color) _look() => switch (account.type) {
+    LedgerAccountType.bank => (
+      Icons.account_balance_outlined,
+      AppColors.primary,
+    ),
+    LedgerAccountType.ewallet => (
+      Icons.account_balance_wallet_outlined,
+      AppColors.xpGreen,
+    ),
+    LedgerAccountType.cash => (Icons.local_cafe_outlined, AppColors.gold),
+    LedgerAccountType.savings => (
+      Icons.savings_outlined,
+      const Color(0xFF1FA89A),
+    ),
+    LedgerAccountType.credit ||
+    LedgerAccountType.loan => (Icons.credit_card_outlined, AppColors.danger),
+    LedgerAccountType.investment ||
+    LedgerAccountType.trading => (Icons.show_chart_rounded, AppColors.primary),
+    LedgerAccountType.other => (
+      Icons.account_balance_wallet_outlined,
+      AppColors.primary,
+    ),
+  };
+
+  Widget _chip(String t, Color c) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+    decoration: BoxDecoration(
+      color: c.al(0.12),
+      borderRadius: BorderRadius.circular(999),
+    ),
+    child: Text(
+      t,
+      style: TextStyle(color: c, fontSize: 10, fontWeight: FontWeight.w700),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -397,6 +540,8 @@ class _AccountRow extends StatelessWidget {
         ? ''
         : (account.isLiability ? 'Utang ${formatMoney(-b)}' : formatMoney(b));
     final unknown = !account.openingBalanceKnown;
+    final shown = unknown && account.isLiability ? 'Belum diisi' : amount;
+    final (icon, tone) = _look();
     return Semantics(
       button: true,
       label:
@@ -407,15 +552,10 @@ class _AccountRow extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 60),
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
+              padding: const EdgeInsets.symmetric(vertical: 10),
               child: Row(
                 children: [
-                  IconBadge(
-                    account.isLiability
-                        ? Icons.credit_card_rounded
-                        : Icons.account_balance_wallet_rounded,
-                    color: AppColors.primary,
-                  ),
+                  IconBadge(icon, color: tone, size: 44, radius: 12),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(
@@ -426,37 +566,39 @@ class _AccountRow extends StatelessWidget {
                           style: TextStyle(
                             color: AppColors.textPrimary,
                             fontSize: 15,
-                            fontWeight: FontWeight.w600,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                         Text(
                           accountTypeLabel(account.type),
                           style: TextStyle(
-                            color: AppColors.textMuted,
-                            fontSize: 12,
+                            color: AppColors.textSecondary,
+                            fontSize: 11,
                           ),
                         ),
-                        if (unknown)
-                          Text(
-                            'Saldo awal belum diisi',
-                            style: TextStyle(
-                              color: AppColors.warning,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
                       ],
                     ),
                   ),
-                  if (amount.isNotEmpty)
-                    Text(
-                      amount,
-                      style: TextStyle(
-                        color: AppColors.textPrimary,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      if (shown.isNotEmpty)
+                        Text(
+                          shown,
+                          style: TextStyle(
+                            color: AppColors.textPrimary,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      const SizedBox(height: 4),
+                      // Nothing reconciles balances against a statement yet, so a known balance is "not checked".
+                      if (unknown)
+                        _chip('Saldo awal belum diisi', AppColors.primary)
+                      else
+                        _chip('Belum dicek', AppColors.textSecondary),
+                    ],
+                  ),
                 ],
               ),
             ),
@@ -831,44 +973,6 @@ class _AccountFormState extends State<_AccountForm> {
 }
 
 /// Finology-style account card for the horizontal carousel.
-class _AccountCard extends StatelessWidget {
-  final LedgerAccount account;
-  final bool selected;
-  final VoidCallback onTap;
-  const _AccountCard({required this.account, required this.selected, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final b = account.balance;
-    final amount = b == null ? '-' : (account.isLiability ? formatMoney(-b) : formatMoney(b));
-    return Pressable(
-      onTap: onTap,
-      child: Container(
-        width: 150,
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: AppColors.card,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: selected ? AppColors.primary : Colors.transparent, width: 1.5),
-          boxShadow: softShadow(),
-        ),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(color: AppColors.primary.al(0.12), shape: BoxShape.circle),
-            child: Icon(account.isLiability ? Icons.credit_card_rounded : Icons.account_balance_rounded, color: AppColors.primary, size: 18),
-          ),
-          const Spacer(),
-          Text(account.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
-          const SizedBox(height: 2),
-          Text(amount, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.textPrimary, fontSize: 16, fontWeight: FontWeight.w700)),
-        ]),
-      ),
-    );
-  }
-}
-
 /// "Transaksi" list under the account cards, grouped by day.
 class _RecentTransactions extends StatefulWidget {
   const _RecentTransactions();
@@ -897,18 +1001,39 @@ class _RecentTransactionsState extends State<_RecentTransactions> {
   @override
   Widget build(BuildContext context) {
     if (_txs.isEmpty) return const SizedBox.shrink();
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('Transaksi', style: TextStyle(color: AppColors.textPrimary, fontSize: 18, fontWeight: FontWeight.w700)),
-      const SizedBox(height: 12),
-      for (var i = 0; i < _txs.length; i++) ...[
-        if (i == 0 || !Dates.sameDay(_txs[i].date, _txs[i - 1].date))
-          Padding(
-            padding: EdgeInsets.only(top: i == 0 ? 0 : 10, bottom: 8, left: 2),
-            child: Text(Dates.id(_txs[i].date, 'dd MMM yyyy'), style: TextStyle(color: AppColors.textMuted, fontSize: 12, fontWeight: FontWeight.w600)),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Transaksi',
+          style: TextStyle(
+            color: AppColors.textPrimary,
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
           ),
-        _row(_txs[i]),
+        ),
+        const SizedBox(height: 12),
+        for (var i = 0; i < _txs.length; i++) ...[
+          if (i == 0 || !Dates.sameDay(_txs[i].date, _txs[i - 1].date))
+            Padding(
+              padding: EdgeInsets.only(
+                top: i == 0 ? 0 : 10,
+                bottom: 8,
+                left: 2,
+              ),
+              child: Text(
+                Dates.id(_txs[i].date, 'dd MMM yyyy'),
+                style: TextStyle(
+                  color: AppColors.textMuted,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          _row(_txs[i]),
+        ],
       ],
-    ]);
+    );
   }
 
   Widget _row(TransactionModel tx) {
@@ -916,13 +1041,42 @@ class _RecentTransactionsState extends State<_RecentTransactions> {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: AppColors.card, borderRadius: BorderRadius.circular(16), boxShadow: softShadow()),
-      child: Row(children: [
-        IconBadge(income ? Icons.south_west_rounded : Icons.north_east_rounded, color: income ? AppColors.xpGreen : AppColors.primary, size: 42, radius: 12),
-        const SizedBox(width: 12),
-        Expanded(child: Text(tx.category ?? 'Tanpa kategori', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.textPrimary, fontSize: 14, fontWeight: FontWeight.w600))),
-        Text('${income ? '+' : '-'}Rp ${idrGroup(tx.amount)}', style: TextStyle(color: income ? AppColors.xpGreen : AppColors.danger, fontSize: 13, fontWeight: FontWeight.w700)),
-      ]),
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: softShadow(),
+      ),
+      child: Row(
+        children: [
+          IconBadge(
+            income ? Icons.south_west_rounded : Icons.north_east_rounded,
+            color: income ? AppColors.xpGreen : AppColors.primary,
+            size: 42,
+            radius: 12,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              tx.category ?? 'Tanpa kategori',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: AppColors.textPrimary,
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          Text(
+            '${income ? '+' : '-'}Rp ${idrGroup(tx.amount)}',
+            style: TextStyle(
+              color: income ? AppColors.xpGreen : AppColors.danger,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

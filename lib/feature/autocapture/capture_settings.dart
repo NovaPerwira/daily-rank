@@ -63,7 +63,7 @@ class CaptureSettingsException implements Exception {
 /// is not consent: capture still needs the user's explicit opt-in and OS access.
 class AutoCaptureSettings {
   /// Version written by [toJson]. Bump it together with a step in [AutoCaptureSettings.migrate].
-  static const int schemaVersion = 1;
+  static const int schemaVersion = 2;
 
   /// Persisted under this key as one JSON string (readable by native code as `flutter.<key>`).
   static const String storageKey = 'auto_capture_settings';
@@ -73,12 +73,18 @@ class AutoCaptureSettings {
   final CaptureMode mode;
   final CapturePrivacy privacy;
 
+  /// Package names of the apps the user explicitly chose to be read. Empty by default: nothing is
+  /// read until the user picks apps (asked before notification access is requested).
+  final Set<String> apps;
+
   AutoCaptureSettings({
     required this.enabled,
     required Set<CaptureSourceCategory> sources,
     required this.mode,
     this.privacy = CapturePrivacy.local,
-  }) : sources = Set.unmodifiable(sources);
+    Set<String> apps = const {},
+  }) : sources = Set.unmodifiable(sources),
+       apps = Set.unmodifiable(apps);
 
   factory AutoCaptureSettings.defaults() => AutoCaptureSettings(
     enabled: true,
@@ -90,14 +96,16 @@ class AutoCaptureSettings {
     bool? enabled,
     Set<CaptureSourceCategory>? sources,
     CaptureMode? mode,
+    Set<String>? apps,
   }) => AutoCaptureSettings(
     enabled: enabled ?? this.enabled,
     sources: sources ?? this.sources,
     mode: mode ?? this.mode,
     privacy: privacy,
+    apps: apps ?? this.apps,
   );
 
-  /// Canonical form: sources in declaration order so equal settings serialize identically.
+  /// Canonical form: sources in declaration order and apps sorted, so equal settings serialize identically.
   Map<String, Object> toJson() => {
     'schemaVersion': schemaVersion,
     'enabled': enabled,
@@ -107,6 +115,7 @@ class AutoCaptureSettings {
     ],
     'mode': mode.name,
     'privacy': privacy.name,
+    'apps': apps.toList()..sort(),
   };
 
   String encode() => jsonEncode(toJson());
@@ -172,6 +181,16 @@ class AutoCaptureSettings {
             'schemaVersion': 1,
             'privacy': CapturePrivacy.local.name,
           };
+        case 1:
+          // v1 -> v2: adds the apps the user picked. None yet: they choose before anything is read.
+          _requireKeys(current, const {
+            'schemaVersion',
+            'enabled',
+            'sources',
+            'mode',
+            'privacy',
+          });
+          current = {...current, 'schemaVersion': 2, 'apps': const <String>[]};
         default:
           throw const CaptureSettingsException(
             CaptureSettingsFailure.corrupted,
@@ -204,6 +223,7 @@ class AutoCaptureSettings {
       'sources',
       'mode',
       'privacy',
+      'apps',
     });
     final enabled = json['enabled'];
     if (enabled is! bool) {
@@ -231,11 +251,25 @@ class AutoCaptureSettings {
     if (privacy == null) {
       _bad('unsupported privacy mode');
     }
+    final rawApps = json['apps'];
+    if (rawApps is! List) {
+      _bad('apps must be a list');
+    }
+    final apps = <String>{};
+    for (final a in rawApps) {
+      if (a is! String || a.isEmpty) {
+        _bad('apps must be package names');
+      }
+      if (!apps.add(a)) {
+        _bad('duplicate app');
+      }
+    }
     return AutoCaptureSettings(
       enabled: enabled,
       sources: sources,
       mode: mode,
       privacy: privacy,
+      apps: apps,
     );
   }
 
@@ -245,10 +279,17 @@ class AutoCaptureSettings {
       other.enabled == enabled &&
       other.mode == mode &&
       other.privacy == privacy &&
+      other.apps.length == apps.length &&
+      other.apps.containsAll(apps) &&
       other.sources.length == sources.length &&
       other.sources.containsAll(sources);
 
   @override
-  int get hashCode =>
-      Object.hash(enabled, mode, privacy, Object.hashAllUnordered(sources));
+  int get hashCode => Object.hash(
+    enabled,
+    mode,
+    privacy,
+    Object.hashAllUnordered(sources),
+    Object.hashAllUnordered(apps),
+  );
 }

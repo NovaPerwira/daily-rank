@@ -5,7 +5,8 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 
 /// Asymmetric "leaf" corners: big on top-start/bottom-end, small on the other two.
-BorderRadius leafRadius({double big = 28, double small = 10}) => BorderRadius.circular(math.min(big, 18).toDouble());
+BorderRadius leafRadius({double big = 28, double small = 10}) =>
+    BorderRadius.circular(math.min(big, 18).toDouble());
 
 const StadiumBorder pillShape = StadiumBorder();
 
@@ -19,7 +20,8 @@ class ArchTopBorder extends ShapeBorder {
   EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
 
   @override
-  Path getInnerPath(Rect rect, {TextDirection? textDirection}) => getOuterPath(rect, textDirection: textDirection);
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
+      getOuterPath(rect, textDirection: textDirection);
 
   @override
   Path getOuterPath(Rect rect, {TextDirection? textDirection}) {
@@ -54,20 +56,33 @@ class NotchedBarBorder extends ShapeBorder {
   /// Optional gradient outline drawn along the whole shape.
   final Gradient? borderGradient;
   final double borderWidth;
-  const NotchedBarBorder({this.corner = 30, this.notchRadius = 36, this.notchDepth = 30, this.borderGradient, this.borderWidth = 1.3});
+  const NotchedBarBorder({
+    this.corner = 30,
+    this.notchRadius = 36,
+    this.notchDepth = 30,
+    this.borderGradient,
+    this.borderWidth = 1.3,
+  });
 
   @override
   EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
 
   @override
-  Path getInnerPath(Rect rect, {TextDirection? textDirection}) => getOuterPath(rect, textDirection: textDirection);
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
+      getOuterPath(rect, textDirection: textDirection);
 
   @override
   Path getOuterPath(Rect rect, {TextDirection? textDirection}) {
-    final bar = Path()..addRRect(RRect.fromRectAndRadius(rect, Radius.circular(corner)));
+    final bar = Path()
+      ..addRRect(RRect.fromRectAndRadius(rect, Radius.circular(corner)));
     final cy = rect.top + notchDepth - notchRadius;
     final notch = Path()
-      ..addOval(Rect.fromCircle(center: Offset(rect.center.dx, cy), radius: notchRadius));
+      ..addOval(
+        Rect.fromCircle(
+          center: Offset(rect.center.dx, cy),
+          radius: notchRadius,
+        ),
+      );
     return Path.combine(PathOperation.difference, bar, notch);
   }
 
@@ -93,31 +108,43 @@ class NotchedBarBorder extends ShapeBorder {
 /// Figma "Card / 1": a very wide, faint indigo shadow. Dark mode stays flat.
 List<BoxShadow> softShadow() => AppColors.palette.isDark
     ? const []
-    : const [BoxShadow(color: Color(0x123629B7), blurRadius: 30, offset: Offset(0, 4))];
+    // Two layers like the design: a tight contact shadow and a soft ambient one, both neutral.
+    : const [
+        BoxShadow(
+          color: Color(0x0A14171F),
+          blurRadius: 2,
+          offset: Offset(0, 1),
+        ),
+        BoxShadow(
+          color: Color(0x0D14171F),
+          blurRadius: 18,
+          offset: Offset(0, 6),
+        ),
+      ];
 
 class Gradients {
   Gradients._();
 
   /// Mint button / active fill.
   static LinearGradient get primary => LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [AppColors.primaryLight, AppColors.primary, AppColors.primaryDark],
-      );
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [AppColors.primaryLight, AppColors.primary, AppColors.primaryDark],
+  );
 
   /// Soft card fill: plain card fading into a faint mint tint.
   static LinearGradient get card => LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [AppColors.card, AppColors.card],
-      );
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [AppColors.card, AppColors.card],
+  );
 
   /// Content sheet / page background.
   static LinearGradient get sheet => LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [AppColors.background, AppColors.background],
-      );
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [AppColors.background, AppColors.background],
+  );
 
   /// Accent text (big balance, highlighted titles).
   static const LinearGradient accentText = LinearGradient(
@@ -126,10 +153,10 @@ class Gradients {
 
   /// Tinted fill for an accent colour (icon badges, chips).
   static LinearGradient tint(Color color) => LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [color.al(0.10), color.al(0.10)],
-      );
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [color.al(0.10), color.al(0.10)],
+  );
 
   /// Ring stroke for outlined circles.
   static SweepGradient ring([Color? color]) {

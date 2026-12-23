@@ -13,7 +13,10 @@ import 'play_billing.dart';
 class MembershipConfig {
   MembershipConfig._();
   static String get productId => Env.membershipProductId;
-  static List<String> get basePlanIds => [Env.membershipMonthlyBasePlan, Env.membershipYearlyBasePlan].where((e) => e.trim().isNotEmpty).toList();
+  static List<String> get basePlanIds => [
+    Env.membershipMonthlyBasePlan,
+    Env.membershipYearlyBasePlan,
+  ].where((e) => e.trim().isNotEmpty).toList();
 }
 
 sealed class PlansState {
@@ -35,7 +38,15 @@ class PlansUnavailable extends PlansState {
   const PlansUnavailable(this.reason);
 }
 
-enum FlowKind { idle, launching, pending, verifying, cancelled, failed, verified }
+enum FlowKind {
+  idle,
+  launching,
+  pending,
+  verifying,
+  cancelled,
+  failed,
+  verified,
+}
 
 class PurchaseFlow {
   final FlowKind kind;
@@ -82,7 +93,12 @@ class MembershipUiState {
   /// A purchase may only start from a confirmed, current server answer: not while loading/verifying, not after a
   /// failed refresh and not when the account state is unknown.
   bool get canPurchase =>
-      purchaseAvailable && snapshot.verified && !unconfirmed && !loading && flow.kind != FlowKind.launching && flow.kind != FlowKind.verifying;
+      purchaseAvailable &&
+      snapshot.verified &&
+      !unconfirmed &&
+      !loading &&
+      flow.kind != FlowKind.launching &&
+      flow.kind != FlowKind.verifying;
 
   MembershipUiState copyWith({
     MembershipSnapshot? snapshot,
@@ -94,22 +110,22 @@ class MembershipUiState {
     PurchaseFlow? flow,
     bool? foreignPurchase,
     (int, int)? allowances,
-  }) =>
-      MembershipUiState(
-        userId: userId,
-        snapshot: snapshot ?? this.snapshot,
-        loading: loading ?? this.loading,
-        statusFailed: statusFailed ?? this.statusFailed,
-        answered: answered ?? this.answered,
-        purchaseAvailable: purchaseAvailable ?? this.purchaseAvailable,
-        plans: plans ?? this.plans,
-        flow: flow ?? this.flow,
-        foreignPurchase: foreignPurchase ?? this.foreignPurchase,
-        allowances: allowances ?? this.allowances,
-      );
+  }) => MembershipUiState(
+    userId: userId,
+    snapshot: snapshot ?? this.snapshot,
+    loading: loading ?? this.loading,
+    statusFailed: statusFailed ?? this.statusFailed,
+    answered: answered ?? this.answered,
+    purchaseAvailable: purchaseAvailable ?? this.purchaseAvailable,
+    plans: plans ?? this.plans,
+    flow: flow ?? this.flow,
+    foreignPurchase: foreignPurchase ?? this.foreignPurchase,
+    allowances: allowances ?? this.allowances,
+  );
 }
 
-const _pendingText = 'Pembayaran masih menunggu konfirmasi di Google Play. Pendamping aktif setelah pembayaran selesai dan terverifikasi.';
+const _pendingText =
+    'Pembayaran masih menunggu konfirmasi di Google Play. Pendamping aktif setelah pembayaran selesai dan terverifikasi.';
 
 /// Membership for the signed-in account. Everything is scoped to one account "generation": when the account changes
 /// (logout, user switch) running work is cancelled and any late callback from the previous account is dropped, so it can
@@ -130,8 +146,11 @@ class MembershipStore extends ChangeNotifier {
   int _generation = 0;
   Future<void>? _refreshJob;
 
-  bool isPendampingNow([MembershipUiState? s]) =>
-      MembershipPolicy.isPendamping((s ?? _state).snapshot, AccountScope.user, DateTime.now().millisecondsSinceEpoch);
+  bool isPendampingNow([MembershipUiState? s]) => MembershipPolicy.isPendamping(
+    (s ?? _state).snapshot,
+    AccountScope.user,
+    DateTime.now().millisecondsSinceEpoch,
+  );
 
   void _set(MembershipUiState s) {
     _state = s;
@@ -144,10 +163,16 @@ class MembershipStore extends ChangeNotifier {
     _refreshJob = null;
     PlayBilling.forgetOffers();
     AiQuotaStore.reset();
-    _set(MembershipUiState(userId: userId, snapshot: MembershipSnapshot(userId)));
+    _set(
+      MembershipUiState(userId: userId, snapshot: MembershipSnapshot(userId)),
+    );
   }
 
-  void _mutate(int gen, String uid, MembershipUiState Function(MembershipUiState) f) {
+  void _mutate(
+    int gen,
+    String uid,
+    MembershipUiState Function(MembershipUiState) f,
+  ) {
     if (gen != _generation || AccountScope.user != uid) return;
     _set(f(_state));
   }
@@ -169,13 +194,23 @@ class MembershipStore extends ChangeNotifier {
         final r = await PlayBilling.queryPurchases();
         purchases = r.$2;
       } catch (_) {}
-      final triage = [for (final p in purchases) (p, MembershipPolicy.triage(p.info, uid, MembershipConfig.productId))];
-      final tokens = [for (final t in triage) if (t.$2 == Triage.submit) t.$1.token()];
+      final triage = [
+        for (final p in purchases)
+          (p, MembershipPolicy.triage(p.info, uid, MembershipConfig.productId)),
+      ];
+      final tokens = [
+        for (final t in triage)
+          if (t.$2 == Triage.submit) t.$1.token(),
+      ];
       final pending = triage.any((t) => t.$2 == Triage.pending);
       final foreign = triage.any((t) => t.$2 == Triage.otherAccount);
       ServerAnswer answer;
       try {
-        answer = await MembershipRepository.call(uid, tokens.isEmpty ? 'status' : 'restore', tokens);
+        answer = await MembershipRepository.call(
+          uid,
+          tokens.isEmpty ? 'status' : 'restore',
+          tokens,
+        );
       } catch (e) {
         debugPrint('Membership: status failed: ${e.runtimeType}');
         _mutate(gen, uid, (s) => _unconfirmed(s));
@@ -183,7 +218,17 @@ class MembershipStore extends ChangeNotifier {
         return;
       }
       _mutate(gen, uid, (s) => _applyAnswer(s, uid, answer, explicit));
-      _mutate(gen, uid, (s) => s.copyWith(loading: false, foreignPurchase: foreign, flow: (pending && !isPendampingNow(s)) ? const PurchaseFlow(FlowKind.pending, _pendingText) : s.flow));
+      _mutate(
+        gen,
+        uid,
+        (s) => s.copyWith(
+          loading: false,
+          foreignPurchase: foreign,
+          flow: (pending && !isPendampingNow(s))
+              ? const PurchaseFlow(FlowKind.pending, _pendingText)
+              : s.flow,
+        ),
+      );
       AiQuotaStore.update(uid, answer.quota);
       await _loadPlans(gen, uid);
     } catch (e) {
@@ -193,7 +238,12 @@ class MembershipStore extends ChangeNotifier {
   }
 
   /// Refresh failed: whatever was known before is unverified now, so no premium/purchase state is advertised.
-  MembershipUiState _unconfirmed(MembershipUiState s) => s.copyWith(loading: false, statusFailed: true, purchaseAvailable: false, snapshot: MembershipSnapshot(s.userId));
+  MembershipUiState _unconfirmed(MembershipUiState s) => s.copyWith(
+    loading: false,
+    statusFailed: true,
+    purchaseAvailable: false,
+    snapshot: MembershipSnapshot(s.userId),
+  );
 
   /// Refreshes and waits until that refresh finished (or was superseded by an account change).
   Future<void> refreshAndWait() async {
@@ -214,15 +264,24 @@ class MembershipStore extends ChangeNotifier {
     try {
       result = await PlayBilling.queryOffers(MembershipConfig.productId);
     } catch (_) {
-      result = const OffersFailed('Google Play belum bisa memproses permintaan ini. Coba lagi nanti.');
+      result = const OffersFailed(
+        'Google Play belum bisa memproses permintaan ini. Coba lagi nanti.',
+      );
     }
     final PlansState plans;
     switch (result) {
       case OffersFailed(:final reason):
         plans = PlansUnavailable(reason);
       case OffersLoaded(:final offers):
-        final options = MembershipPolicy.selectPlans(offers, MembershipConfig.basePlanIds);
-        plans = options.isEmpty ? const PlansUnavailable('Paket langganan belum tersedia di Google Play untuk aplikasi ini.') : PlansAvailable(options);
+        final options = MembershipPolicy.selectPlans(
+          offers,
+          MembershipConfig.basePlanIds,
+        );
+        plans = options.isEmpty
+            ? const PlansUnavailable(
+                'Paket langganan belum tersedia di Google Play untuk aplikasi ini.',
+              )
+            : PlansAvailable(options);
     }
     _mutate(gen, uid, (s) => s.copyWith(plans: plans));
   }
@@ -233,16 +292,41 @@ class MembershipStore extends ChangeNotifier {
     final s = _state;
     if (!s.canPurchase || isPendampingNow(s)) return;
     final gen = _generation;
-    _mutate(gen, uid, (x) => x.copyWith(flow: const PurchaseFlow(FlowKind.launching)));
+    _mutate(
+      gen,
+      uid,
+      (x) => x.copyWith(flow: const PurchaseFlow(FlowKind.launching)),
+    );
     try {
-      final launched = await PlayBilling.launch(option.offerToken, MembershipPolicy.obfuscatedAccountId(uid));
+      final launched = await PlayBilling.launch(
+        option.offerToken,
+        MembershipPolicy.obfuscatedAccountId(uid),
+      );
       if (!launched) {
-        _mutate(gen, uid, (x) => x.copyWith(flow: const PurchaseFlow(FlowKind.failed, 'Harga belum termuat dari Google Play. Muat ulang lalu coba lagi.')));
+        _mutate(
+          gen,
+          uid,
+          (x) => x.copyWith(
+            flow: const PurchaseFlow(
+              FlowKind.failed,
+              'Harga belum termuat dari Google Play. Muat ulang lalu coba lagi.',
+            ),
+          ),
+        );
         loadPlans();
       }
       // else the sheet is open; the outcome arrives through the purchase stream.
     } catch (e) {
-      _mutate(gen, uid, (x) => x.copyWith(flow: const PurchaseFlow(FlowKind.failed, 'Google Play belum bisa memproses permintaan ini. Coba lagi nanti.')));
+      _mutate(
+        gen,
+        uid,
+        (x) => x.copyWith(
+          flow: const PurchaseFlow(
+            FlowKind.failed,
+            'Google Play belum bisa memproses permintaan ini. Coba lagi nanti.',
+          ),
+        ),
+      );
     }
   }
 
@@ -252,7 +336,16 @@ class MembershipStore extends ChangeNotifier {
     if (uid == null) return;
     final gen = _generation;
     if (u.cancelled) {
-      _mutate(gen, uid, (s) => s.copyWith(flow: const PurchaseFlow(FlowKind.cancelled, 'Pembelian dibatalkan. Tidak ada yang ditagih.')));
+      _mutate(
+        gen,
+        uid,
+        (s) => s.copyWith(
+          flow: const PurchaseFlow(
+            FlowKind.cancelled,
+            'Pembelian dibatalkan. Tidak ada yang ditagih.',
+          ),
+        ),
+      );
       return;
     }
     if (u.alreadyOwned) {
@@ -260,48 +353,128 @@ class MembershipStore extends ChangeNotifier {
       return;
     }
     if (u.errorCode != null) {
-      _mutate(gen, uid, (s) => s.copyWith(flow: const PurchaseFlow(FlowKind.failed, 'Google Play belum bisa memproses permintaan ini. Coba lagi nanti.')));
+      _mutate(
+        gen,
+        uid,
+        (s) => s.copyWith(
+          flow: const PurchaseFlow(
+            FlowKind.failed,
+            'Google Play belum bisa memproses permintaan ini. Coba lagi nanti.',
+          ),
+        ),
+      );
       return;
     }
-    final triage = [for (final p in u.purchases) (p, MembershipPolicy.triage(p.info, uid, MembershipConfig.productId))];
-    final tokens = [for (final t in triage) if (t.$2 == Triage.submit) t.$1.token()];
-    if (triage.any((t) => t.$2 == Triage.otherAccount)) _mutate(gen, uid, (s) => s.copyWith(foreignPurchase: true));
+    final triage = [
+      for (final p in u.purchases)
+        (p, MembershipPolicy.triage(p.info, uid, MembershipConfig.productId)),
+    ];
+    final tokens = [
+      for (final t in triage)
+        if (t.$2 == Triage.submit) t.$1.token(),
+    ];
+    if (triage.any((t) => t.$2 == Triage.otherAccount))
+      _mutate(gen, uid, (s) => s.copyWith(foreignPurchase: true));
     if (tokens.isNotEmpty) {
       unawaited(_verify(gen, uid, tokens));
     } else if (triage.any((t) => t.$2 == Triage.pending)) {
-      _mutate(gen, uid, (s) => s.copyWith(flow: const PurchaseFlow(FlowKind.pending, _pendingText)));
+      _mutate(
+        gen,
+        uid,
+        (s) => s.copyWith(
+          flow: const PurchaseFlow(FlowKind.pending, _pendingText),
+        ),
+      );
     }
   }
 
   Future<void> _verify(int gen, String uid, List<String> tokens) async {
-    _mutate(gen, uid, (s) => s.copyWith(flow: const PurchaseFlow(FlowKind.verifying, 'Memverifikasi pembelian dengan server…')));
+    _mutate(
+      gen,
+      uid,
+      (s) => s.copyWith(
+        flow: const PurchaseFlow(
+          FlowKind.verifying,
+          'Memverifikasi pembelian dengan server…',
+        ),
+      ),
+    );
     try {
       final answer = await MembershipRepository.call(uid, 'verify', tokens);
       _mutate(gen, uid, (s) => _applyAnswer(s, uid, answer, false));
       AiQuotaStore.update(uid, answer.quota);
     } catch (e) {
       debugPrint('Membership: verify failed: ${e.runtimeType}');
-      _mutate(gen, uid, (s) => s.copyWith(
-          flow: PurchaseFlow(FlowKind.failed, 'Pembelian tercatat di Google Play, tetapi belum bisa diverifikasi (${friendlyError(e)}). Buka halaman ini lagi atau pilih “Pulihkan pembelian”.')));
+      _mutate(
+        gen,
+        uid,
+        (s) => s.copyWith(
+          flow: PurchaseFlow(
+            FlowKind.failed,
+            'Pembelian tercatat di Google Play, tetapi belum bisa diverifikasi (${friendlyError(e)}). Buka halaman ini lagi atau pilih “Pulihkan pembelian”.',
+          ),
+        ),
+      );
     }
   }
 
   /// Turns the server's answer into UI state. Only the server's tier can make the account Pendamping.
-  MembershipUiState _applyAnswer(MembershipUiState s, String uid, ServerAnswer a, bool explicit) {
-    final member = MembershipPolicy.isPendamping(a.snapshot, uid, DateTime.now().millisecondsSinceEpoch);
-    final inFlight = s.flow.kind == FlowKind.verifying || s.flow.kind == FlowKind.launching;
-    final banner = MembershipPolicy.banner(member, explicit, inFlight, s.flow.kind == FlowKind.pending, a.snapshot.state, a.results.map((r) => r.outcome).toList());
+  MembershipUiState _applyAnswer(
+    MembershipUiState s,
+    String uid,
+    ServerAnswer a,
+    bool explicit,
+  ) {
+    final member = MembershipPolicy.isPendamping(
+      a.snapshot,
+      uid,
+      DateTime.now().millisecondsSinceEpoch,
+    );
+    final inFlight =
+        s.flow.kind == FlowKind.verifying || s.flow.kind == FlowKind.launching;
+    final banner = MembershipPolicy.banner(
+      member,
+      explicit,
+      inFlight,
+      s.flow.kind == FlowKind.pending,
+      a.snapshot.state,
+      a.results.map((r) => r.outcome).toList(),
+    );
     final PurchaseFlow flow = switch (banner) {
-      MembershipBanner.verified => PurchaseFlow(FlowKind.verified, explicit ? 'Langganan Pendamping terverifikasi dan aktif.' : 'Pendampingan aktif. Terima kasih sudah memilih melanjutkan perjalananmu.'),
-      MembershipBanner.none => (member || inFlight) ? const PurchaseFlow() : s.flow,
-      MembershipBanner.unavailable => const PurchaseFlow(FlowKind.failed, 'Pembelian terdeteksi, tetapi server belum bisa memverifikasinya ke Google Play. Coba “Pulihkan pembelian” beberapa saat lagi.'),
-      MembershipBanner.ownedByOther => const PurchaseFlow(FlowKind.failed, 'Langganan ini sudah terhubung ke akun LifeRank lain dan tidak bisa dipindahkan.'),
-      MembershipBanner.rejected => PurchaseFlow(FlowKind.failed,
-          'Google Play menolak pembelian ini (tidak cocok dengan akun atau paket yang berlaku).${member ? ' Langganan aktifmu yang lain tidak terpengaruh.' : ' Pendamping belum aktif.'}'),
-      MembershipBanner.pending => const PurchaseFlow(FlowKind.pending, _pendingText),
+      MembershipBanner.verified => PurchaseFlow(
+        FlowKind.verified,
+        explicit
+            ? 'Langganan Pendamping terverifikasi dan aktif.'
+            : 'Pendampingan aktif. Terima kasih sudah memilih melanjutkan perjalananmu.',
+      ),
+      MembershipBanner.none =>
+        (member || inFlight) ? const PurchaseFlow() : s.flow,
+      MembershipBanner.unavailable => const PurchaseFlow(
+        FlowKind.failed,
+        'Pembelian terdeteksi, tetapi server belum bisa memverifikasinya ke Google Play. Coba “Pulihkan pembelian” beberapa saat lagi.',
+      ),
+      MembershipBanner.ownedByOther => const PurchaseFlow(
+        FlowKind.failed,
+        'Langganan ini sudah terhubung ke akun LifeRank lain dan tidak bisa dipindahkan.',
+      ),
+      MembershipBanner.rejected => PurchaseFlow(
+        FlowKind.failed,
+        'Google Play menolak pembelian ini (tidak cocok dengan akun atau paket yang berlaku).${member ? ' Langganan aktifmu yang lain tidak terpengaruh.' : ' Pendamping belum aktif.'}',
+      ),
+      MembershipBanner.pending => const PurchaseFlow(
+        FlowKind.pending,
+        _pendingText,
+      ),
       MembershipBanner.keep => s.flow,
     };
-    return s.copyWith(snapshot: a.snapshot, purchaseAvailable: a.purchaseAvailable, allowances: a.allowances ?? s.allowances, statusFailed: false, answered: true, flow: flow);
+    return s.copyWith(
+      snapshot: a.snapshot,
+      purchaseAvailable: a.purchaseAvailable,
+      allowances: a.allowances ?? s.allowances,
+      statusFailed: false,
+      answered: true,
+      flow: flow,
+    );
   }
 
   void dismissFlow() => _set(_state.copyWith(flow: const PurchaseFlow()));
@@ -323,7 +496,10 @@ class InvitationStore {
 
   static void markShown([int? nowMs]) {
     try {
-      Prefs.setString(_key(), (nowMs ?? DateTime.now().millisecondsSinceEpoch).toString());
+      Prefs.setString(
+        _key(),
+        (nowMs ?? DateTime.now().millisecondsSinceEpoch).toString(),
+      );
     } catch (_) {}
   }
 
@@ -334,7 +510,11 @@ class InvitationStore {
     if (uid == null) return false;
     final store = MembershipStore.instance;
     final s = store.state;
-    if (s.userId != uid || !s.snapshot.verified || !s.purchaseAvailable || s.plans is! PlansAvailable) await store.refreshAndWait();
+    if (s.userId != uid ||
+        !s.snapshot.verified ||
+        !s.purchaseAvailable ||
+        s.plans is! PlansAvailable)
+      await store.refreshAndWait();
     final now = store.state;
     if (AccountScope.user != uid || now.userId != uid) return false;
     final ok = MembershipPolicy.shouldInvite(

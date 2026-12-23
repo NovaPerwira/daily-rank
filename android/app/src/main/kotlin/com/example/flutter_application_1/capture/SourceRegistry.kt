@@ -26,10 +26,15 @@ class SourceProfile(
     val packageName: String,
     val category: SourceCategory,
     val templates: List<Template>,
+    /** The app's name as the user knows it, shown when they choose which apps may be read. */
+    val label: String = packageName,
 )
 
 interface SourceRegistry {
     fun lookup(packageName: String): SourceProfile?
+
+    /** Every profile, in registration order. */
+    fun profiles(): List<SourceProfile>
 
     companion object {
         fun of(profiles: List<SourceProfile>): SourceRegistry {
@@ -37,16 +42,17 @@ interface SourceRegistry {
             require(byPackage.size == profiles.size) { "duplicate package in registry" }
             return object : SourceRegistry {
                 override fun lookup(packageName: String): SourceProfile? = byPackage[packageName]
+                override fun profiles(): List<SourceProfile> = profiles.toList()
             }
         }
     }
 }
 
 /**
- * The production registry. It is empty: no financial app has had its package ID and notification
- * format verified yet, so none is claimed as supported. Add a profile only together with sanitized
- * fixtures and tests for it. Synthetic test sources live in the test source set, never here.
+ * The registry the app uses. [BuildSources] is defined per build variant: the verified real apps in [KnownSources]
+ * everywhere, plus one synthetic emulator source in debug builds. Add a real profile only together with sanitized
+ * fixtures and tests for it. Synthetic test sources live in the test source set.
  */
 object VerifiedSources {
-    val registry: SourceRegistry = SourceRegistry.of(emptyList())
+    val registry: SourceRegistry = SourceRegistry.of(BuildSources.profiles)
 }

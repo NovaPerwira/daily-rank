@@ -11,16 +11,27 @@ Future<DateTime?> pickAppDate(BuildContext context, DateTime initial) async {
     lastDate: DateTime(2101, 12, 31),
     builder: (ctx, child) => Theme(
       data: Theme.of(ctx).copyWith(
-        colorScheme: Theme.of(ctx).colorScheme.copyWith(primary: AppColors.primary, onPrimary: AppColors.onPrimary, surface: AppColors.card),
+        colorScheme: Theme.of(ctx).colorScheme.copyWith(
+          primary: AppColors.primary,
+          onPrimary: AppColors.onPrimary,
+          surface: AppColors.card,
+        ),
       ),
       child: child!,
     ),
   );
-  return picked == null ? null : DateTime(picked.year, picked.month, picked.day);
+  return picked == null
+      ? null
+      : DateTime(picked.year, picked.month, picked.day);
 }
 
 /// showTimePicker in 24h mode. Returns (hour, minute) or null.
-Future<(int, int)?> pickAppTime(BuildContext context, int hour, int minute, {String? title}) async {
+Future<(int, int)?> pickAppTime(
+  BuildContext context,
+  int hour,
+  int minute, {
+  String? title,
+}) async {
   final picked = await showTimePicker(
     context: context,
     initialTime: TimeOfDay(hour: hour, minute: minute),
@@ -29,7 +40,10 @@ Future<(int, int)?> pickAppTime(BuildContext context, int hour, int minute, {Str
       data: MediaQuery.of(ctx).copyWith(alwaysUse24HourFormat: true),
       child: Theme(
         data: Theme.of(ctx).copyWith(
-          colorScheme: Theme.of(ctx).colorScheme.copyWith(primary: AppColors.primary, surface: AppColors.fill),
+          colorScheme: Theme.of(ctx).colorScheme.copyWith(
+            primary: AppColors.primary,
+            surface: AppColors.fill,
+          ),
         ),
         child: child!,
       ),
@@ -39,4 +53,5 @@ Future<(int, int)?> pickAppTime(BuildContext context, int hour, int minute, {Str
 }
 
 /// 24h "HH:mm".
-String formatTime(int hour, int minute) => '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
+String formatTime(int hour, int minute) =>
+    '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';

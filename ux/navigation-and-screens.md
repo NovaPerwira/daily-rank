@@ -28,15 +28,15 @@ Error text comes from `api.error.<CODE>`.
 
 ### 2.1 Bottom bar (phones) / navigation rail (≥ 840 dp wide: tablets, web, desktop)
 
-Keep the five existing tabs and the centre add button; no restructuring.
+**Revised 2026-11-01 (v5 navigation, see `ux/design-v2/README.md`):** four tabs and the centre Catat button. Profil is no longer a tab; it opens from the avatar at the top right of each tab page.
 
-| Tab | Route (existing) | Contains |
+| Tab | Route | Contains |
 |---|---|---|
-| Beranda | `/dashboard` | Overview (S-10) |
-| Transaksi | `/cashflow` | Transaction list (S-11), search, filters, review badge |
-| Tujuan | `/goals` | Existing sub-tabs: Freedom, Tabungan, Budget, Utang, Investasi |
-| Progres | `/stats` | Reports, XP, achievements, habits |
-| Profil | `/profile` | Accounts, income sources, import, capture, sync, modules, data export/deletion, privacy |
+| Hari ini | `/dashboard` | Overview (S-10) with the Tutup Hari card (`/close-day`, `/day-closed` are full-screen flows, no bar) |
+| Catatan | `/cashflow` | Sub-navigation: Transaksi (`/cashflow`) · Perlu ditinjau (`/inbox`) · Rekening (`/accounts`) |
+| Jalur | `/goals` | Existing sub-tabs: Freedom, Tabungan, Budget, Utang, Investasi (the Peta/Jalur map is not built yet) |
+| Capaian | `/capaian` | Level, this week's closed days, active missions, links to Peringkat, Karakter, Statistik (`/stats`), Ringkasan minggu, Review bulanan, Belajar, Arena |
+| (avatar) Profil | `/profile` | Accounts, income sources, import, capture, sync, modules, data export/deletion, privacy; lights no tab |
 
 Centre button → quick add (S-12). Long-press (or the sheet's secondary buttons): Transfer, Scan struk, Impor.
 

@@ -5,6 +5,7 @@ import 'package:life_rank/feature/autocapture/capture_settings.dart';
 import 'package:life_rank/feature/autocapture/capture_settings_store.dart';
 import 'package:life_rank/feature/autocapture/notification_access.dart';
 import 'package:life_rank/feature/autocapture/ui/auto_capture_screen.dart';
+import 'package:life_rank/feature/autocapture/ui/capture_consent.dart';
 
 import 'test_support.dart';
 
@@ -25,6 +26,25 @@ class _Harness {
   AutoCaptureSettings get stored => AutoCaptureSettings.decode(storage.value!);
 }
 
+/// Lets the purpose sheet finish sliding in: one frame starts the route, the next ends the animation.
+Future<void> _openSheet(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 500));
+}
+
+/// Confirms the purpose sheet that guards switching auto-capture on.
+Future<void> _agree(WidgetTester tester) async {
+  await _openSheet(tester);
+  await tester.tap(find.text('Setuju dan aktifkan'));
+  await tester.pump(const Duration(milliseconds: 500));
+}
+
+/// One synthetic app per category; labels and package IDs are made up.
+CaptureSourceApp _appFor(CaptureSourceCategory c) =>
+    CaptureSourceApp('test.${c.name}', 'Contoh ${c.name}', c);
+
+/// [verified] decides which categories have an app. With nothing [stored], every available app starts
+/// picked (a user who already chose); pass [stored] to start from other settings.
 Future<_Harness> _pump(
   WidgetTester tester, {
   NotificationAccess access = NotificationAccess.notGranted,
@@ -35,8 +55,19 @@ Future<_Harness> _pump(
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
 
-  final storage = FakeSettingsStorage()..value = stored;
-  final gateway = FakeAccessGateway(access);
+  final apps = [
+    for (final c in CaptureSourceCategory.values)
+      if (verified.contains(c)) _appFor(c),
+  ];
+  final storage = FakeSettingsStorage()
+    ..value =
+        stored ??
+        (apps.isEmpty
+            ? null
+            : AutoCaptureSettings.defaults()
+                  .copyWith(apps: {for (final a in apps) a.packageName})
+                  .encode());
+  final gateway = FakeAccessGateway(access, apps);
   final settings = AutoCaptureSettingsStore.withStorage(storage);
   await settings.load();
   final accessStore = NotificationAccessStore.withGateway(gateway);
@@ -46,7 +77,6 @@ Future<_Harness> _pump(
       home: AutoCaptureScreen(
         settingsStore: settings,
         accessStore: accessStore,
-        verifiedSources: verified,
         onManualEntry: () => h.manualEntryTaps++,
       ),
     ),
@@ -67,6 +97,16 @@ Future<void> _leaveAndReturn(WidgetTester tester) async {
   b.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
   await tester.pump();
   await tester.pump();
+}
+
+/// Opens the access sheet, keeps the picked apps, and asks to open Android settings.
+Future<void> _grantViaSheet(WidgetTester tester) async {
+  await tester.tap(find.text('Beri akses notifikasi'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Lanjut'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Buka Pengaturan Android'));
+  await tester.pumpAndSettle();
 }
 
 Switch _switchAt(WidgetTester tester, int i) =>
@@ -208,15 +248,47 @@ void main() {
         access: NotificationAccess.granted,
         verified: _all,
         stored: AutoCaptureSettings.defaults()
-            .copyWith(enabled: false)
+            .copyWith(enabled: false, apps: {'test.bank'})
             .encode(),
       );
       expect(find.text('Dimatikan'), findsOneWidget);
       await tester.tap(find.text('Aktifkan'));
-      await tester.pump();
-      await tester.pump();
+      await _agree(tester);
       expect(find.text('Siap mencatat'), findsOneWidget);
       expect(h.stored.enabled, isTrue);
+    });
+
+    testWidgets('turning it on asks first; declining keeps it off', (
+      tester,
+    ) async {
+      final h = await _pump(
+        tester,
+        access: NotificationAccess.granted,
+        verified: _all,
+        stored: AutoCaptureSettings.defaults()
+            .copyWith(enabled: false, apps: {'test.bank'})
+            .encode(),
+      );
+      await tester.tap(find.text('Catat transaksi otomatis'));
+      await _openSheet(tester);
+      expect(find.text(capturePurposeText), findsWidgets);
+      await tester.tap(find.text('Tidak sekarang'));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(h.stored.enabled, isFalse);
+      expect(find.text('Dimatikan'), findsOneWidget);
+    });
+
+    testWidgets('turning it off needs no confirmation', (tester) async {
+      final h = await _pump(
+        tester,
+        access: NotificationAccess.granted,
+        verified: _all,
+      );
+      await tester.tap(find.text('Catat transaksi otomatis'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Setuju dan aktifkan'), findsNothing);
+      expect(h.stored.enabled, isFalse);
     });
 
     testWidgets(
@@ -229,8 +301,8 @@ void main() {
               .encode(),
         );
         await tester.tap(find.text('Catat transaksi otomatis'));
-        await tester.pump();
-        await tester.pump();
+        await _agree(tester);
+        expect(h.stored.enabled, isTrue);
         expect(h.gateway.openCalls, 0);
         expect(find.text('Sebelum membuka Pengaturan Android'), findsNothing);
       },
@@ -339,8 +411,13 @@ void main() {
       await tester.tap(find.text('Atur ulang pengaturan'));
       await tester.pump();
       await tester.pump();
-      expect(find.text('Perlu tindakanmu'), findsNothing);
+      expect(find.text('Atur ulang pengaturan'), findsNothing);
       expect(h.stored, AutoCaptureSettings.defaults());
+      // The defaults pick no app, so the user is asked to choose again.
+      expect(
+        find.textContaining('Belum ada aplikasi yang kamu izinkan'),
+        findsOneWidget,
+      );
     });
   });
 
@@ -348,8 +425,10 @@ void main() {
     testWidgets('explains first; nothing opens until the user agrees', (
       tester,
     ) async {
-      final h = await _pump(tester);
+      final h = await _pump(tester, verified: _all);
       await tester.tap(find.text('Beri akses notifikasi'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Lanjut'));
       await tester.pumpAndSettle();
       expect(find.text('Sebelum membuka Pengaturan Android'), findsOneWidget);
       expect(find.textContaining('tidak diunggah'), findsWidgets);
@@ -359,10 +438,124 @@ void main() {
       expect(h.gateway.openCalls, 1);
     });
 
-    testWidgets('"Nanti saja" does not open settings and shows no warning', (
+    testWidgets(
+      'the user picks the apps before access is asked; nothing is pre-picked',
+      (tester) async {
+        final h = await _pump(
+          tester,
+          verified: _all,
+          stored: AutoCaptureSettings.defaults().encode(),
+        );
+        await tester.tap(find.text('Beri akses notifikasi'));
+        await tester.pumpAndSettle();
+        expect(find.text('Notifikasi mana yang boleh dibaca?'), findsOneWidget);
+        final lanjut = find.widgetWithText(PrimaryButton, 'Lanjut');
+        expect(tester.widget<PrimaryButton>(lanjut).onPressed, isNull);
+
+        await tester.tap(find.text('Contoh wallet').last);
+        await tester.pumpAndSettle();
+        expect(tester.widget<PrimaryButton>(lanjut).onPressed, isNotNull);
+        await tester.tap(lanjut);
+        await tester.pumpAndSettle();
+        expect(
+          find.textContaining('yang dibaca: Contoh wallet.'),
+          findsOneWidget,
+        );
+        expect(h.gateway.openCalls, 0);
+        expect(h.stored.apps, isEmpty); // saved only on agreement
+
+        await tester.tap(find.text('Buka Pengaturan Android'));
+        await tester.pumpAndSettle();
+        expect(h.stored.apps, {'test.wallet'});
+        expect(h.gateway.openCalls, 1);
+      },
+    );
+
+    testWidgets(
+      'access granted but no app picked: "Pilih aplikasi" saves the pick without opening Android settings',
+      (tester) async {
+        final h = await _pump(
+          tester,
+          access: NotificationAccess.granted,
+          verified: _all,
+          stored: AutoCaptureSettings.defaults().encode(),
+        );
+        expect(find.text('Perlu tindakanmu'), findsOneWidget);
+        await tester.tap(find.text('Pilih aplikasi'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Contoh wallet').last);
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(PrimaryButton, 'Simpan'));
+        await tester.pumpAndSettle();
+        expect(h.stored.apps, {'test.wallet'});
+        expect(h.gateway.openCalls, 0);
+        expect(find.text('Perlu tindakanmu'), findsNothing);
+      },
+    );
+
+    testWidgets('picking an app switches its category back on', (tester) async {
+      final h = await _pump(
+        tester,
+        verified: _all,
+        stored: AutoCaptureSettings.defaults()
+            .copyWith(sources: {CaptureSourceCategory.bank})
+            .encode(),
+      );
+      await tester.tap(find.text('Beri akses notifikasi'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Contoh wallet').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Lanjut'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Buka Pengaturan Android'));
+      await tester.pumpAndSettle();
+      expect(h.stored.sources, {
+        CaptureSourceCategory.bank,
+        CaptureSourceCategory.wallet,
+      });
+    });
+
+    testWidgets('with no supported app, access is not requested at all', (
       tester,
     ) async {
       final h = await _pump(tester);
+      await tester.tap(find.text('Beri akses notifikasi'));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('akses notifikasi belum diperlukan'),
+        findsOneWidget,
+      );
+      expect(find.text('Lanjut'), findsNothing);
+      await tester.tap(find.text('Tutup'));
+      await tester.pumpAndSettle();
+      expect(h.gateway.openCalls, 0);
+    });
+
+    testWidgets(
+      'access granted but no app picked asks for one; picking makes it ready',
+      (tester) async {
+        final h = await _pump(
+          tester,
+          access: NotificationAccess.granted,
+          verified: _all,
+          stored: AutoCaptureSettings.defaults().encode(),
+        );
+        expect(
+          find.textContaining('Belum ada aplikasi yang kamu izinkan'),
+          findsOneWidget,
+        );
+        await tester.tap(find.text('Contoh bank'));
+        await tester.pump();
+        await tester.pump();
+        expect(h.stored.apps, {'test.bank'});
+        expect(find.text('Siap mencatat'), findsOneWidget);
+      },
+    );
+
+    testWidgets('"Nanti saja" does not open settings and shows no warning', (
+      tester,
+    ) async {
+      final h = await _pump(tester, verified: _all);
       await tester.tap(find.text('Beri akses notifikasi'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Nanti saja'));
@@ -376,11 +569,8 @@ void main() {
     testWidgets(
       'returning from Android settings without access: gentle notice, no new dialog, still usable',
       (tester) async {
-        final h = await _pump(tester);
-        await tester.tap(find.text('Beri akses notifikasi'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Buka Pengaturan Android'));
-        await tester.pumpAndSettle();
+        final h = await _pump(tester, verified: _all);
+        await _grantViaSheet(tester);
         await _leaveAndReturn(tester);
         expect(
           find.textContaining('Akses notifikasi belum diaktifkan'),
@@ -398,10 +588,7 @@ void main() {
       'returning from Android settings with access updates the status',
       (tester) async {
         final h = await _pump(tester, verified: _all);
-        await tester.tap(find.text('Beri akses notifikasi'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Buka Pengaturan Android'));
-        await tester.pumpAndSettle();
+        await _grantViaSheet(tester);
         h.gateway.access = NotificationAccess.granted;
         await _leaveAndReturn(tester);
         expect(find.text('Siap mencatat'), findsOneWidget);
@@ -438,12 +625,9 @@ void main() {
     testWidgets('a settings page that cannot be opened is explained', (
       tester,
     ) async {
-      final h = await _pump(tester);
+      final h = await _pump(tester, verified: _all);
       h.gateway.openResult = false;
-      await tester.tap(find.text('Beri akses notifikasi'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Buka Pengaturan Android'));
-      await tester.pumpAndSettle();
+      await _grantViaSheet(tester);
       expect(
         find.textContaining('Pengaturan Android tidak dapat dibuka'),
         findsOneWidget,
@@ -513,6 +697,13 @@ void main() {
         expect(find.textContaining('informasi sensitif'), findsOneWidget);
       },
     );
+
+    testWidgets('states that the feature only exists to record transactions', (
+      tester,
+    ) async {
+      await _pump(tester);
+      expect(find.text(capturePurposeText), findsOneWidget);
+    });
 
     testWidgets('the master switch is a labelled toggle for screen readers', (
       tester,

@@ -44,6 +44,7 @@ class CapturePipeline(
         if (n.isOngoing || n.isGroupSummary) return ProcessResult.Ignored(IgnoreReason.ONGOING_OR_SUMMARY)
         val profile = registry.lookup(n.packageName) ?: return ProcessResult.Ignored(IgnoreReason.UNSUPPORTED_PACKAGE)
         if (profile.category !in s.sources) return ProcessResult.Ignored(IgnoreReason.CATEGORY_DISABLED)
+        if (n.packageName !in s.apps) return ProcessResult.Ignored(IgnoreReason.APP_NOT_SELECTED)
 
         val eventId = CaptureRepository.eventId(n.packageName, n.key)
         val pocket = pocketFor(profile)

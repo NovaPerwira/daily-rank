@@ -24,13 +24,22 @@ class FakeAccessGateway implements NotificationAccessGateway {
   int statusCalls = 0;
   int openCalls = 0;
 
-  FakeAccessGateway([this.access = NotificationAccess.notGranted]);
+  /// The apps the fake build can read.
+  List<CaptureSourceApp> apps;
+
+  FakeAccessGateway([
+    this.access = NotificationAccess.notGranted,
+    this.apps = const [],
+  ]);
 
   @override
   Future<NotificationAccess> status() async {
     statusCalls++;
     return access;
   }
+
+  @override
+  Future<List<CaptureSourceApp>> sources() async => apps;
 
   @override
   Future<bool> openSystemSettings() async {

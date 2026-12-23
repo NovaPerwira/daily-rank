@@ -9,7 +9,7 @@ import org.junit.Test
 
 /** End to end: synthetic notification -> parsing -> real SQLite ledger. Fixtures are synthetic; see [SyntheticSources]. */
 class CapturePipelineTest : LedgerTestBase() {
-    private var settings: CaptureSettings? = CaptureSettings(true, SourceCategory.entries.toSet(), CaptureMode.HYBRID)
+    private var settings: CaptureSettings? = CaptureSettings(true, SourceCategory.entries.toSet(), CaptureMode.HYBRID, SyntheticSources.ALL)
     private var pocket: String? = TestData.POCKET
     private var registry: SourceRegistry = SyntheticSources.registry
 
@@ -55,7 +55,7 @@ class CapturePipelineTest : LedgerTestBase() {
 
     @Test fun refundAndReversalNotificationsAreReviewedInEveryMode() {
         for (mode in CaptureMode.entries) {
-            settings = CaptureSettings(true, SourceCategory.entries.toSet(), mode)
+            settings = CaptureSettings(true, SourceCategory.entries.toSet(), mode, SyntheticSources.ALL)
             val a = committed(run(notification(key = "r-$mode", text = "Pengembalian dana Rp75.000 dari Toko Contoh. Ref RFD-$mode")))
             val b = committed(run(notification(key = "v-$mode", text = "Pembatalan transaksi Rp75.000 dikembalikan. Ref REV-$mode")))
             assertTrue(a is CommitResult.Queued && b is CommitResult.Queued)
@@ -71,6 +71,14 @@ class CapturePipelineTest : LedgerTestBase() {
         nothingStored()
     }
 
+    @Test fun appsTheUserDidNotPickAreIgnored() {
+        settings = CaptureSettings(true, SourceCategory.entries.toSet(), CaptureMode.AUTOMATIC, setOf(SyntheticSources.WALLET))
+        assertEquals(IgnoreReason.APP_NOT_SELECTED, ignored(run(notification())))
+        settings = CaptureSettings(true, SourceCategory.entries.toSet(), CaptureMode.AUTOMATIC, emptySet())
+        assertEquals(IgnoreReason.APP_NOT_SELECTED, ignored(run(notification(SyntheticSources.WALLET, SyntheticSources.WALLET_PAID))))
+        nothingStored()
+    }
+
     @Test fun unsupportedPackagesAreIgnored() {
         assertEquals(IgnoreReason.UNSUPPORTED_PACKAGE, ignored(run(notification(pkg = SyntheticSources.UNLISTED))))
         assertEquals(IgnoreReason.UNSUPPORTED_PACKAGE, ignored(run(notification(pkg = "some.random.app"))))
@@ -80,10 +88,10 @@ class CapturePipelineTest : LedgerTestBase() {
     }
 
     @Test fun disabledCategoriesAndFeatureAreIgnored() {
-        settings = CaptureSettings(true, setOf(SourceCategory.WALLET), CaptureMode.HYBRID)
+        settings = CaptureSettings(true, setOf(SourceCategory.WALLET), CaptureMode.HYBRID, SyntheticSources.ALL)
         assertEquals(IgnoreReason.CATEGORY_DISABLED, ignored(run(notification())))
         assertTrue(committed(run(notification(SyntheticSources.WALLET, SyntheticSources.WALLET_PAID))) is CommitResult.Recorded)
-        settings = CaptureSettings(false, SourceCategory.entries.toSet(), CaptureMode.HYBRID)
+        settings = CaptureSettings(false, SourceCategory.entries.toSet(), CaptureMode.HYBRID, SyntheticSources.ALL)
         assertEquals(IgnoreReason.FEATURE_DISABLED, ignored(run(notification(key = "x"))))
         settings = null
         assertEquals(IgnoreReason.SETTINGS_INVALID, ignored(run(notification(key = "y"))))
@@ -98,7 +106,7 @@ class CapturePipelineTest : LedgerTestBase() {
     }
 
     @Test fun manualReviewModeNeverRecords() {
-        settings = CaptureSettings(true, SourceCategory.entries.toSet(), CaptureMode.MANUAL_REVIEW)
+        settings = CaptureSettings(true, SourceCategory.entries.toSet(), CaptureMode.MANUAL_REVIEW, SyntheticSources.ALL)
         assertEquals(listOf(ReviewReason.MODE_MANUAL_REVIEW), (committed(run(notification())) as CommitResult.Queued).reasons)
         assertTrue(repo.transactions().isEmpty())
     }
@@ -106,7 +114,7 @@ class CapturePipelineTest : LedgerTestBase() {
     @Test fun anUnidentifiableTransactionIsReviewedInHybridButRecordedInAutomatic() {
         val text = "Debit otomatis Rp25.000."
         assertEquals(listOf(ReviewReason.NOT_IDENTIFIABLE), (committed(run(notification(key = "a", text = text))) as CommitResult.Queued).reasons)
-        settings = CaptureSettings(true, SourceCategory.entries.toSet(), CaptureMode.AUTOMATIC)
+        settings = CaptureSettings(true, SourceCategory.entries.toSet(), CaptureMode.AUTOMATIC, SyntheticSources.ALL)
         assertTrue(committed(run(notification(key = "b", text = text, time = 2_000_000_000L))) is CommitResult.Recorded)
     }
 

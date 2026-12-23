@@ -47,9 +47,20 @@ class LifeRank {
   final int xpToNext;
   final String? nextLabel;
 
-  const LifeRank(this.totalXp, this.rank, this.rankIndex, this.division, this.stars, this.progress, this.xpToNext, this.nextLabel);
+  const LifeRank(
+    this.totalXp,
+    this.rank,
+    this.rankIndex,
+    this.division,
+    this.stars,
+    this.progress,
+    this.xpToNext,
+    this.nextLabel,
+  );
 
-  String get label => division == 0 ? '${rank.name} ⭐$stars' : '${rank.name} ${_roman(division)}';
+  String get label => division == 0
+      ? '${rank.name} ⭐$stars'
+      : '${rank.name} ${_roman(division)}';
 
   /// Comparable position, used to detect rank-ups.
   int get ordinal => rankIndex * 10 + (5 - division) + stars;
@@ -66,16 +77,38 @@ LifeRank lifeRank(int totalXp) {
   final next = RankConfig.getNextRank(xp);
   if (next == null) {
     final over = xp - rank.minXp;
-    return LifeRank(xp, rank, idx, 0, over ~/ _starXp, (over % _starXp) / _starXp, _starXp - over % _starXp, '${rank.name} ⭐${over ~/ _starXp + 1}');
+    return LifeRank(
+      xp,
+      rank,
+      idx,
+      0,
+      over ~/ _starXp,
+      (over % _starXp) / _starXp,
+      _starXp - over % _starXp,
+      '${rank.name} ⭐${over ~/ _starXp + 1}',
+    );
   }
   final span = rank.maxXp - rank.minXp + 1;
   final size = span / 5;
   final step = ((xp - rank.minXp) / size).toInt().clamp(0, 4);
   final division = 5 - step;
   final divStart = rank.minXp + (step * size).toInt();
-  final divEnd = step == 4 ? next.minXp : rank.minXp + ((step + 1) * size).toInt();
-  final nextLabel = division == 1 ? '${next.name} V' : '${rank.name} ${_roman(division - 1)}';
-  return LifeRank(xp, rank, idx, division, 0, ((xp - divStart) / (divEnd - divStart)).clamp(0.0, 1.0), divEnd - xp, nextLabel);
+  final divEnd = step == 4
+      ? next.minXp
+      : rank.minXp + ((step + 1) * size).toInt();
+  final nextLabel = division == 1
+      ? '${next.name} V'
+      : '${rank.name} ${_roman(division - 1)}';
+  return LifeRank(
+    xp,
+    rank,
+    idx,
+    division,
+    0,
+    ((xp - divStart) / (divEnd - divStart)).clamp(0.0, 1.0),
+    divEnd - xp,
+    nextLabel,
+  );
 }
 
 /// Cosmetic rewards unlocked by reaching a rank (character accessories + avatar frame).
@@ -90,9 +123,21 @@ String _rankName(int i) => RankConfig.ranks[i].name;
 
 final List<RankReward> rankRewards = [
   RankReward(0, 'Bingkai avatar ${_rankName(0)}', null),
-  RankReward(1, 'Aksesori Ikat kepala + bingkai ${_rankName(1)}', Accessory.headband),
-  RankReward(2, 'Aksesori Kacamata + bingkai ${_rankName(2)}', Accessory.glasses),
-  RankReward(3, 'Aksesori Topi penyihir + bingkai ${_rankName(3)}', Accessory.wizardHat),
+  RankReward(
+    1,
+    'Aksesori Ikat kepala + bingkai ${_rankName(1)}',
+    Accessory.headband,
+  ),
+  RankReward(
+    2,
+    'Aksesori Kacamata + bingkai ${_rankName(2)}',
+    Accessory.glasses,
+  ),
+  RankReward(
+    3,
+    'Aksesori Topi penyihir + bingkai ${_rankName(3)}',
+    Accessory.wizardHat,
+  ),
   RankReward(4, 'Bingkai api ${_rankName(4)}', null),
   RankReward(5, 'Aksesori Mahkota + bingkai ${_rankName(5)}', Accessory.crown),
   RankReward(6, 'Aura emas di avatar', null),
@@ -120,7 +165,10 @@ LifeStat statForReward(String key) {
   if (key.startsWith('health:')) return LifeStat.health;
   if (key.startsWith('learn:')) return LifeStat.knowledge;
   if (key.startsWith('habitq:')) return LifeStat.habit;
-  if (key.startsWith('review:') || key.startsWith('feedback:') || key.endsWith(':summary')) return LifeStat.knowledge;
+  if (key.startsWith('review:') ||
+      key.startsWith('feedback:') ||
+      key.endsWith(':summary'))
+    return LifeStat.knowledge;
   if (key.endsWith(':track') ||
       key.endsWith(':checkin') ||
       key.endsWith(':complete7') ||

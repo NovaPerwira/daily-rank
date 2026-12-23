@@ -10,10 +10,11 @@ class AssessmentOption {
 
   /// Exclusive options (e.g. "nggak tahu") clear every other checkbox.
   final bool exclusive;
-  const AssessmentOption(this.id, this.label, [this.points = 0]) : exclusive = false;
+  const AssessmentOption(this.id, this.label, [this.points = 0])
+    : exclusive = false;
   const AssessmentOption.only(this.id, this.label)
-      : points = 0,
-        exclusive = true;
+    : points = 0,
+      exclusive = true;
 }
 
 class AssessmentQuestion {
@@ -41,7 +42,8 @@ class AssessmentQuestion {
     this.titleByGoal = const {},
   });
 
-  bool isVisible(Map<String, String> answers) => goals == null || selectedGoals(answers).any(goals!.contains);
+  bool isVisible(Map<String, String> answers) =>
+      goals == null || selectedGoals(answers).any(goals!.contains);
 
   String titleFor(Map<String, String> answers) {
     for (final g in selectedGoals(answers)) {
@@ -51,7 +53,8 @@ class AssessmentQuestion {
     return title;
   }
 
-  List<String> selected(String? answer) => (answer == null || answer.isEmpty) ? const [] : answer.split(',');
+  List<String> selected(String? answer) =>
+      (answer == null || answer.isEmpty) ? const [] : answer.split(',');
 
   bool isValid(String? answer) {
     final ids = selected(answer);
@@ -66,7 +69,10 @@ class AssessmentQuestion {
     if (ids.remove(option)) return ids.join(',');
     if (exclusive) return option;
     ids.removeWhere((id) => options.any((o) => o.id == id && o.exclusive));
-    return options.where((o) => o.id == option || ids.contains(o.id)).map((o) => o.id).join(',');
+    return options
+        .where((o) => o.id == option || ids.contains(o.id))
+        .map((o) => o.id)
+        .join(',');
   }
 
   int? pointsFor(String? answer) {
@@ -372,7 +378,11 @@ const assessmentQuestions = <AssessmentQuestion>[
     'Nggak ada jawaban benar atau salah.',
     [
       AssessmentOption('keep', 'Yang penting uangku nggak berkurang', 0),
-      AssessmentOption('beat_inflation', 'Tumbuh dikit, asal di atas inflasi', 1),
+      AssessmentOption(
+        'beat_inflation',
+        'Tumbuh dikit, asal di atas inflasi',
+        1,
+      ),
       AssessmentOption('balanced', 'Seimbang antara aman dan tumbuh', 2),
       AssessmentOption('max', 'Tumbuh maksimal walau naik-turun', 3),
     ],
@@ -417,15 +427,35 @@ const assessmentQuestions = <AssessmentQuestion>[
 
 /// Drops answers to questions hidden by the current goal or with stale ids.
 Map<String, String> visibleAnswers(Map<String, String> answers) => {
-      for (final q in assessmentQuestions)
-        if (q.isVisible(answers) && q.isValid(answers[q.id])) q.id: answers[q.id]!,
-    };
+  for (final q in assessmentQuestions)
+    if (q.isVisible(answers) && q.isValid(answers[q.id])) q.id: answers[q.id]!,
+};
 
 enum Persona {
-  guardian('Guardian', '🛡️', 'Si Penjaga', 'Langkah kecil yang konsisten. Quest ringan, streak lembut, fokus rasa aman.'),
-  strategist('Strategist', '📜', 'Si Perencana', 'Checklist, budget, dan milestone yang jelas. Kamu suka semuanya terukur.'),
-  explorer('Explorer', '🧭', 'Si Penjelajah', 'Belajar sambil mencoba. Kartu materi, kuis, dan simulasi membuka jalanmu.'),
-  challenger('Challenger', '⚔️', 'Si Penantang', 'Boss battle dan tantangan mingguan. Kamu termotivasi menaklukkan target.');
+  guardian(
+    'Guardian',
+    '🛡️',
+    'Si Penjaga',
+    'Langkah kecil yang konsisten. Quest ringan, streak lembut, fokus rasa aman.',
+  ),
+  strategist(
+    'Strategist',
+    '📜',
+    'Si Perencana',
+    'Checklist, budget, dan milestone yang jelas. Kamu suka semuanya terukur.',
+  ),
+  explorer(
+    'Explorer',
+    '🧭',
+    'Si Penjelajah',
+    'Belajar sambil mencoba. Kartu materi, kuis, dan simulasi membuka jalanmu.',
+  ),
+  challenger(
+    'Challenger',
+    '⚔️',
+    'Si Penantang',
+    'Boss battle dan tantangan mingguan. Kamu termotivasi menaklukkan target.',
+  );
 
   final String label;
   final String emoji;
@@ -434,11 +464,11 @@ enum Persona {
   const Persona(this.label, this.emoji, this.title, this.description);
 
   static Persona fromStyle(String? style) => switch (style) {
-        'structured' => strategist,
-        'explore' => explorer,
-        'challenge' => challenger,
-        _ => guardian,
-      };
+    'structured' => strategist,
+    'explore' => explorer,
+    'challenge' => challenger,
+    _ => guardian,
+  };
 }
 
 /// Kept under the existing type name for repository compatibility.
@@ -470,28 +500,29 @@ class RiskProfile {
 
   String get statusLabel {
     // Risk is only asked on the investing path; other goals are not "missing" anything.
-    if (goal != 'invest') return 'Fokus fondasi — risiko investasi belum perlu dinilai';
+    if (goal != 'invest')
+      return 'Fokus fondasi — risiko investasi belum perlu dinilai';
     if (incomplete) return 'Data belum cukup — risiko belum dinilai';
     return 'Preferensi awal — bukan asesmen investasi';
   }
 
   String get tempoLabel => switch (intensity) {
-        'standard' => 'Standar',
-        'hardcore' => 'Intensif',
-        _ => 'Ringan',
-      };
+    'standard' => 'Standar',
+    'hardcore' => 'Intensif',
+    _ => 'Ringan',
+  };
 
   Map<String, dynamic> toJson() => {
-        'version': assessmentVersion,
-        'ruleVersion': 4,
-        'primaryGoal': goal,
-        'persona': persona.name,
-        'intensity': intensity,
-        'learningTrack': learningTrack,
-        'riskComfort': riskComfort,
-        'riskAssessmentStatus': riskAssessmentStatus,
-        'reasons': reasons,
-      };
+    'version': assessmentVersion,
+    'ruleVersion': 4,
+    'primaryGoal': goal,
+    'persona': persona.name,
+    'intensity': intensity,
+    'learningTrack': learningTrack,
+    'riskComfort': riskComfort,
+    'riskAssessmentStatus': riskAssessmentStatus,
+    'reasons': reasons,
+  };
 
   factory RiskProfile.fromAnswers(Map<String, String> answers) {
     // Ignore unknown option values rather than treating them as safe answers.
@@ -499,31 +530,48 @@ class RiskProfile {
     final goalIds = selectedGoals(a);
     final goal = goalIds.isEmpty ? null : goalIds.first;
     final interested = goalIds.contains('invest');
-    final contradictory = (a['drop'] == 'buy' && a['priority'] == 'keep') || (a['drop'] == 'sell_all' && a['priority'] == 'max');
-    final incomplete = !interested ||
+    final contradictory =
+        (a['drop'] == 'buy' && a['priority'] == 'keep') ||
+        (a['drop'] == 'sell_all' && a['priority'] == 'max');
+    final incomplete =
+        !interested ||
         contradictory ||
-        ['horizon', 'income', 'needs', 'reserve', 'drop', 'quiz_return', 'quiz_diversify'].any((k) => a[k] == null);
+        [
+          'horizon',
+          'income',
+          'needs',
+          'reserve',
+          'drop',
+          'quiz_return',
+          'quiz_diversify',
+        ].any((k) => a[k] == null);
     final comfort = switch (a['drop']) {
       'sell_all' => 'cautious',
       'sell_some' => 'understand',
       'hold' || 'buy' => 'open',
       _ => 'unknown',
     };
-    final knowledge = a['quiz_return'] == 'risk' && a['quiz_diversify'] == 'spread';
+    final knowledge =
+        a['quiz_return'] == 'risk' && a['quiz_diversify'] == 'spread';
     final stabilize = a['needs'] == 'short' || a['debt_status'] == 'overdue';
-    final foundation = a['reserve'] == null || a['reserve'] == 'none' || a['reserve'] == 'lt3';
+    final foundation =
+        a['reserve'] == null || a['reserve'] == 'none' || a['reserve'] == 'lt3';
     final track = stabilize
         ? 'stabilize'
         : foundation
-            ? 'foundation'
-            : (interested && !knowledge)
-                ? 'beginner'
-                : (goal ?? 'general');
+        ? 'foundation'
+        : (interested && !knowledge)
+        ? 'beginner'
+        : (goal ?? 'general');
     final reasons = <String>[
-      if (stabilize) 'Kebutuhan atau kewajiban belum stabil; mulai dengan memetakan arus kas.',
-      if (foundation) 'Cadangan belum ada, terbatas, atau belum diketahui; pahami kebutuhan cadangan tanpa target nominal otomatis.',
-      if (interested && !knowledge) 'Cek pemahaman belum lengkap atau belum tepat; materi dasar tersedia tanpa hukuman.',
-      if (incomplete && interested) 'Jawaban belum cukup atau belum konsisten. Tidak ada kesimpulan kesiapan investasi.',
+      if (stabilize)
+        'Kebutuhan atau kewajiban belum stabil; mulai dengan memetakan arus kas.',
+      if (foundation)
+        'Cadangan belum ada, terbatas, atau belum diketahui; pahami kebutuhan cadangan tanpa target nominal otomatis.',
+      if (interested && !knowledge)
+        'Cek pemahaman belum lengkap atau belum tepat; materi dasar tersedia tanpa hukuman.',
+      if (incomplete && interested)
+        'Jawaban belum cukup atau belum konsisten. Tidak ada kesimpulan kesiapan investasi.',
       'Gaya bantuan mengikuti pilihanmu; intensitas hanya mengatur tempo, bukan risiko atau nominal uang.',
     ];
     final quests = <String>[

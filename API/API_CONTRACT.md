@@ -208,7 +208,9 @@ Functions `ai-proxy`, `membership`, `web3-sync`. They are outside this contract 
 ### 7.6 Planned operations (modules not built)
 | Operation | Intended call | Module |
 |---|---|---|
-| Net worth on a date, cash-flow summary, savings rate, emergency fund, concentration | RPCs returning server-computed figures with `formula_version` | freedom/networth |
+| Net worth on a date, savings rate (partly), emergency fund, concentration | RPCs returning server-computed figures with `formula_version` | freedom/networth |
+| **Cash-flow summary of a month (implemented, `20261016000000`)** | RPC `monthly_cashflow(p_month date)` → `{formula_version, month, income, expense, net_saving, savings_rate (null when income is 0), ledger_rows, legacy_rows, complete}`. Sums only ledger-model rows; legacy rows are counted in `legacy_rows`, never guessed. Client: `CashflowApi` / `SupabaseCashflowApi` (`lib/core/api/cashflow_api.dart`) | networth |
+| **Own leaderboard rank (implemented, `20261016000000`)** | RPC `leaderboard_my_rank()` → `{rank, total_xp, players}`. The board itself is read from `leaderboard_entries` (not realtime; D-15) | gamification |
 | Financial freedom plan and scenarios (`fv1`) | RPC with explicit assumption parameters; returns the three scenarios + assumptions + data coverage | freedom |
 | Weekly review | RPC / scheduled job | gamification |
 | Business and trading operations | RPCs per module (invoice payment, trade execution, boundary transfers) | business, trading |
@@ -283,6 +285,7 @@ of simultaneous requests, rate limiting.
 - v0.1 (Phase 4): first contract; error codes added to the Phase 3 migration (which is not applied anywhere, so it was
   amended in place rather than adding a migration).
 - v0.2 (M2): `upload_device_accounts`, `opening_balance_known`, two new codes (`E_BATCH_TOO_LARGE`, `E_ACCOUNT_INVALID`); `AccountsApi` split from `LedgerApi`.
+- v0.3 (2026-11-01): `monthly_cashflow`, `leaderboard_my_rank` added; `seed_daily_financial_todos` now acts only for the caller (security fix). See `architecture/scale-and-reliability.md`.
 - Open: confirm the PostgREST error shape (`details` carries Postgres DETAIL) against a real project; decide where the
   `import-parse` Edge Function stores uploads and for how long (D-05); add rate limiting; create the retention schedule
   for idempotency keys; write the Supabase-backed `LedgerApi`.

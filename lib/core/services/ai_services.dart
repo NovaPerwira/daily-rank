@@ -30,21 +30,36 @@ class AiClient {
 
   /// Server first: the `ai-proxy` Edge Function holds the API key and enforces a per-user daily
   /// limit. The direct call (key inside the app) is only a debug-build fallback.
-  static Future<String> complete(String prompt, {Uint8List? image, String? mimeType, bool reasoning = false}) async {
+  static Future<String> complete(
+    String prompt, {
+    Uint8List? image,
+    String? mimeType,
+    bool reasoning = false,
+  }) async {
     try {
       return await _viaProxy(prompt, image, mimeType);
     } on _ProxyUnavailable catch (e) {
       if (!kDebugMode) {
-        throw StateError('Layanan AI belum tersedia, coba lagi nanti (${e.message})');
+        throw StateError(
+          'Layanan AI belum tersedia, coba lagi nanti (${e.message})',
+        );
       }
-      final hasKey = provider == 'openrouter' ? Env.openRouterApiKey.isNotEmpty : Env.geminiApiKey.isNotEmpty;
+      final hasKey = provider == 'openrouter'
+          ? Env.openRouterApiKey.isNotEmpty
+          : Env.geminiApiKey.isNotEmpty;
       if (!hasKey) throw StateError('Layanan AI belum tersedia (${e.message})');
       AiQuotaStore.reset();
-      return provider == 'openrouter' ? _openRouter(prompt, image, mimeType, reasoning) : _gemini(prompt, image, mimeType);
+      return provider == 'openrouter'
+          ? _openRouter(prompt, image, mimeType, reasoning)
+          : _gemini(prompt, image, mimeType);
     }
   }
 
-  static Future<String> _viaProxy(String prompt, Uint8List? image, String? mimeType) async {
+  static Future<String> _viaProxy(
+    String prompt,
+    Uint8List? image,
+    String? mimeType,
+  ) async {
     final body = <String, dynamic>{
       'prompt': prompt,
       if (image != null && mimeType != null) 'image': base64Encode(image),
@@ -56,8 +71,10 @@ class AiClient {
       response = await Supa.client.functions.invoke('ai-proxy', body: body);
     } on FunctionException catch (e) {
       final msg = '${e.status} ${e.details ?? e.reasonPhrase ?? ''}';
-      if (e.status == 429 || msg.contains('limit')) throw AiQuotaExceededException();
-      if (e.status == 404 || msg.toLowerCase().contains('not found')) throw _ProxyUnavailable('ai-proxy belum di-deploy');
+      if (e.status == 429 || msg.contains('limit'))
+        throw AiQuotaExceededException();
+      if (e.status == 404 || msg.toLowerCase().contains('not found'))
+        throw _ProxyUnavailable('ai-proxy belum di-deploy');
       throw _ProxyUnavailable(msg.length > 120 ? msg.substring(0, 120) : msg);
     } catch (e) {
       final msg = e.toString();
@@ -74,25 +91,38 @@ class AiClient {
     return text;
   }
 
-  static Future<String> _gemini(String prompt, Uint8List? image, String? mimeType) async {
+  static Future<String> _gemini(
+    String prompt,
+    Uint8List? image,
+    String? mimeType,
+  ) async {
     final apiKey = Env.geminiApiKey;
-    if (apiKey.isEmpty) throw StateError('API Key Gemini tidak ditemukan di .env. Silakan tambahkan GEMINI_API_KEY Anda.');
+    if (apiKey.isEmpty)
+      throw StateError(
+        'API Key Gemini tidak ditemukan di .env. Silakan tambahkan GEMINI_API_KEY Anda.',
+      );
     final parts = <Map<String, dynamic>>[
       {'text': prompt},
-      if (image != null && mimeType != null) {'inline_data': {'mime_type': mimeType, 'data': base64Encode(image)}},
+      if (image != null && mimeType != null)
+        {
+          'inline_data': {'mime_type': mimeType, 'data': base64Encode(image)},
+        },
     ];
     final res = await http
         .post(
-          Uri.parse('https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=$apiKey'),
+          Uri.parse(
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=$apiKey',
+          ),
           headers: {'Content-Type': 'application/json'},
           body: jsonEncode({
             'contents': [
-              {'role': 'user', 'parts': parts}
+              {'role': 'user', 'parts': parts},
             ],
           }),
         )
         .timeout(const Duration(seconds: 90));
-    if (res.statusCode != 200) throw StateError('Gemini API Error: ${res.statusCode} - ${res.body}');
+    if (res.statusCode != 200)
+      throw StateError('Gemini API Error: ${res.statusCode} - ${res.body}');
     final json = jsonDecode(res.body) as Map<String, dynamic>;
     final cands = json['candidates'];
     if (cands is List && cands.isNotEmpty) {
@@ -102,22 +132,32 @@ class AiClient {
     return '';
   }
 
-  static Future<String> _openRouter(String prompt, Uint8List? image, String? mimeType, bool reasoning) async {
+  static Future<String> _openRouter(
+    String prompt,
+    Uint8List? image,
+    String? mimeType,
+    bool reasoning,
+  ) async {
     final apiKey = Env.openRouterApiKey;
-    if (apiKey.isEmpty) throw StateError('API Key OpenRouter tidak ditemukan di .env. Silakan tambahkan OPENROUTER_API_KEY Anda.');
+    if (apiKey.isEmpty)
+      throw StateError(
+        'API Key OpenRouter tidak ditemukan di .env. Silakan tambahkan OPENROUTER_API_KEY Anda.',
+      );
     final Object content = (image != null && mimeType != null)
         ? [
             {'type': 'text', 'text': prompt},
             {
               'type': 'image_url',
-              'image_url': {'url': 'data:$mimeType;base64,${base64Encode(image)}'},
+              'image_url': {
+                'url': 'data:$mimeType;base64,${base64Encode(image)}',
+              },
             },
           ]
         : prompt;
     final payload = <String, dynamic>{
       'model': Env.openRouterModel,
       'messages': [
-        {'role': 'user', 'content': content}
+        {'role': 'user', 'content': content},
       ],
       if (reasoning) 'reasoning': {'enabled': true},
     };
@@ -133,10 +173,12 @@ class AiClient {
           body: jsonEncode(payload),
         )
         .timeout(const Duration(seconds: 90));
-    if (res.statusCode != 200) throw StateError('OpenRouter API Error: ${res.statusCode} - ${res.body}');
+    if (res.statusCode != 200)
+      throw StateError('OpenRouter API Error: ${res.statusCode} - ${res.body}');
     final json = jsonDecode(res.body) as Map<String, dynamic>;
     final choices = json['choices'];
-    if (choices is List && choices.isNotEmpty) return choices.first['message']?['content']?.toString() ?? '';
+    if (choices is List && choices.isNotEmpty)
+      return choices.first['message']?['content']?.toString() ?? '';
     return '';
   }
 
@@ -163,8 +205,13 @@ class AiQuestService {
     return AiClient.cleanJson(r);
   }
 
-  static Future<List<QuestModel>> generateQuests(String userId, String promptText, {String category = 'habit'}) async {
-    final prompt = '''
+  static Future<List<QuestModel>> generateQuests(
+    String userId,
+    String promptText, {
+    String category = 'habit',
+  }) async {
+    final prompt =
+        '''
 You are an expert productivity and life-coach AI in an RPG-style habit tracker app.
 The user wants to set personal quests/tasks for today with the following focus: "$promptText".
 Generate 3 to 5 highly productive, non-repetitive, and actionable tasks tailored to their request.
@@ -198,8 +245,12 @@ Output ONLY a valid JSON array with this exact structure, nothing else:
     }
   }
 
-  static Future<List<FinancialTodo>> generateFinancialTodos(String userId, String promptText) async {
-    final prompt = '''
+  static Future<List<FinancialTodo>> generateFinancialTodos(
+    String userId,
+    String promptText,
+  ) async {
+    final prompt =
+        '''
 You are an expert financial and life-coach AI in an RPG-style habit tracker app.
 The user wants to set personal financial quests/tasks for today with the following focus: "$promptText".
 Generate 3 to 5 highly productive, non-repetitive, and actionable financial tasks tailored to their request.
@@ -237,8 +288,12 @@ Output ONLY a valid JSON array with this exact structure, nothing else:
   }
 
   /// Turns a monthly bill into an RPG boss (name, icon, taunt).
-  static Future<Map<String, String>> generateBossProfile(String billName, double amount) async {
-    final prompt = '''
+  static Future<Map<String, String>> generateBossProfile(
+    String billName,
+    double amount,
+  ) async {
+    final prompt =
+        '''
 You are a creative writer for an RPG-style habit tracker app.
 The user has a monthly expense (bill) named "$billName" with the amount of $amount.
 Transform this mundane monthly bill into a threatening RPG monster/boss.

@@ -16,17 +16,58 @@ AutoCaptureStatus _derive({
   bool saveFailed = false,
   NotificationAccess access = NotificationAccess.granted,
   Set<CaptureSourceCategory> verified = _all,
+  bool appChosen = true,
 }) => deriveAutoCaptureStatus(
   settings: settings ?? AutoCaptureSettings.defaults(),
   loadStatus: load,
   lastSaveFailed: saveFailed,
   access: access,
   verified: verified,
+  appChosen: appChosen,
+);
+
+const _bankApp = CaptureSourceApp(
+  'test.bank',
+  'Contoh',
+  CaptureSourceCategory.bank,
 );
 
 void main() {
-  test('no category is verified until real apps are verified', () {
-    expect(verifiedSourceCategories, isEmpty);
+  test('verified categories are only those the build reports an app for', () {
+    expect(verifiedCategoriesOf(const []), isEmpty);
+    expect(verifiedCategoriesOf(const [_bankApp]), {
+      CaptureSourceCategory.bank,
+    });
+  });
+
+  test('an app counts as chosen only when picked and its category is on', () {
+    final s = AutoCaptureSettings.defaults();
+    expect(hasChosenApp(s, const [_bankApp]), isFalse);
+    final picked = s.copyWith(apps: {'test.bank'});
+    expect(hasChosenApp(picked, const [_bankApp]), isTrue);
+    expect(
+      hasChosenApp(
+        picked.copyWith(sources: {CaptureSourceCategory.wallet}),
+        const [_bankApp],
+      ),
+      isFalse,
+    );
+    expect(hasChosenApp(picked, const []), isFalse);
+  });
+
+  test('access granted but no app picked asks the user to pick one', () {
+    expect(
+      _derive(appChosen: false),
+      const AutoCaptureStatus(
+        AutoCaptureState.needsAction,
+        AutoCaptureIssue.noAppSelected,
+      ),
+    );
+    // Missing access is reported first: the user picks apps while granting it.
+    expect(
+      _derive(appChosen: false, access: NotificationAccess.notGranted).state,
+      AutoCaptureState.permissionMissing,
+    );
   });
 
   test('disabled by user wins over permission state', () {
@@ -93,6 +134,8 @@ void main() {
       loadStatus: CaptureSettingsLoadStatus.missing,
       lastSaveFailed: false,
       access: NotificationAccess.granted,
+      verified: verifiedCategoriesOf(const []),
+      appChosen: false,
     );
     expect(s.state, AutoCaptureState.noVerifiedSources);
   });

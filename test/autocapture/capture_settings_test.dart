@@ -106,7 +106,66 @@ void main() {
         'sources',
         'mode',
         'privacy',
+        'apps',
       });
+    });
+
+    test('no app is picked until the user picks one', () {
+      expect(AutoCaptureSettings.defaults().apps, isEmpty);
+    });
+  });
+
+  group('apps', () {
+    test('picked apps round-trip in a canonical order', () {
+      final s = AutoCaptureSettings.defaults().copyWith(
+        apps: {'z.app', 'a.app'},
+      );
+      expect(s.toJson()['apps'], ['a.app', 'z.app']);
+      expect(AutoCaptureSettings.decode(s.encode()), s);
+    });
+
+    test('settings differing only in apps are not equal', () {
+      final a = AutoCaptureSettings.defaults();
+      expect(a == a.copyWith(apps: {'a.app'}), isFalse);
+    });
+
+    test('store sets and clears one app', () async {
+      final store = await _prefsStore({});
+      expect(await store.setApp('a.app', true), isTrue);
+      expect(store.settings.apps, {'a.app'});
+      expect(await store.setApp('a.app', false), isTrue);
+      expect(store.settings.apps, isEmpty);
+    });
+
+    for (final bad in <Object?>[
+      null,
+      'a.app',
+      [1],
+      [''],
+      ['a.app', 'a.app'],
+    ]) {
+      test('invalid apps $bad is rejected', () {
+        final json = jsonEncode({
+          ...AutoCaptureSettings.defaults().toJson(),
+          'apps': bad,
+        });
+        expect(
+          () => AutoCaptureSettings.decode(json),
+          throwsA(isA<CaptureSettingsException>()),
+        );
+      });
+    }
+
+    test('schema 1 migrates with no app picked and is re-saved', () async {
+      final store = await _prefsStore({
+        _key: _v1(sources: const ['wallet']),
+      });
+      expect(store.loadStatus, CaptureSettingsLoadStatus.migrated);
+      expect(store.settings.apps, isEmpty);
+      expect(store.settings.sources, {CaptureSourceCategory.wallet});
+      final stored = jsonDecode(Prefs.getString(_key)!) as Map<String, dynamic>;
+      expect(stored['schemaVersion'], 2);
+      expect(stored['apps'], isEmpty);
     });
   });
 

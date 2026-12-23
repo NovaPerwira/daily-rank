@@ -20,7 +20,7 @@ run() {
   fi
 }
 
-NEW_DIRS="lib/core/api lib/feature/accounts lib/feature/autocapture lib/feature/sync test/accounts test/api test/autocapture test/sync"
+NEW_DIRS="lib/core/api lib/feature/accounts lib/feature/closeday lib/feature/capaian test/closeday lib/feature/autocapture lib/feature/sync test/accounts test/api test/autocapture test/sync"
 
 run "format (new code)"      dart format --output=none --set-exit-if-changed $NEW_DIRS
 run "analyze (new code)"     flutter analyze $NEW_DIRS

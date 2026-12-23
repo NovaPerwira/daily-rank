@@ -22,6 +22,9 @@ class TxNotificationListener : NotificationListenerService() {
     companion object {
         private const val TAG = "TxCapture"
         private const val QUEUE_CAPACITY = 64
+
+        /** The one book every captured transaction goes to; the app has no per-account transactions yet. */
+        const val BOOK_POCKET = "buku"
     }
 
     private var worker: ThreadPoolExecutor? = null
@@ -102,8 +105,9 @@ class TxNotificationListener : NotificationListenerService() {
                 registry = VerifiedSources.registry,
                 // Writes the outbox only while the user has switched cloud sync on. No network here, ever.
                 repository = LedgerProvider.repository(this),
-                // No source -> pocket mapping exists yet, so nothing is auto-recorded; everything is reviewed.
-                pocketFor = { null },
+                // Every transaction of the app lives in one book (transactions are not linked to accounts yet), so
+                // every source maps to it. Whether a notification is recorded or reviewed is the capture mode's call.
+                pocketFor = { BOOK_POCKET },
                 ownPackage = packageName,
             ).also { pipeline = it }
             pipe.process(raw)

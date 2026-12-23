@@ -7,21 +7,27 @@ import org.junit.Test
 
 class CaptureSettingsTest {
     // Byte-for-byte what the Dart side writes for the defaults (AutoCaptureSettings.defaults().encode()).
-    private val dartDefaults = """{"schemaVersion":1,"enabled":true,"sources":["bank","wallet","commerce"],"mode":"hybrid","privacy":"local"}"""
+    private val dartDefaults = """{"schemaVersion":2,"enabled":true,"sources":["bank","wallet","commerce"],"mode":"hybrid","privacy":"local","apps":[]}"""
 
     private fun json(
-        version: String = "1",
+        version: String = "2",
         enabled: String = "true",
         sources: String = """["bank"]""",
         mode: String = "\"hybrid\"",
         privacy: String = "\"local\"",
-    ) = """{"schemaVersion":$version,"enabled":$enabled,"sources":$sources,"mode":$mode,"privacy":$privacy}"""
+        apps: String = """["a.b"]""",
+    ) = """{"schemaVersion":$version,"enabled":$enabled,"sources":$sources,"mode":$mode,"privacy":$privacy,"apps":$apps}"""
 
     @Test fun parsesWhatDartWritesForDefaults() {
         val s = CaptureSettings.parse(dartDefaults)!!
         assertEquals(true, s.enabled)
         assertEquals(setOf(SourceCategory.BANK, SourceCategory.WALLET, SourceCategory.COMMERCE), s.sources)
         assertEquals(CaptureMode.HYBRID, s.mode)
+        assertEquals(emptySet<String>(), s.apps)
+    }
+
+    @Test fun pickedAppsParse() {
+        assertEquals(setOf("a.b", "c.d"), CaptureSettings.parse(json(apps = """["a.b","c.d"]"""))!!.apps)
     }
 
     @Test fun everyModeParses() {
@@ -38,7 +44,10 @@ class CaptureSettingsTest {
     @Test fun anythingElseIsNullSoTheListenerDoesNothing() {
         val bad = listOf(
             null, "", "not json", "[]", "null",
-            json(version = "0"), json(version = "2"), json(version = "\"1\""),
+            json(version = "0"), json(version = "1"), json(version = "3"), json(version = "\"2\""),
+            json(apps = "null"), json(apps = "\"a.b\""), json(apps = """["a.b","a.b"]"""), json(apps = """[""]"""), json(apps = "[1]"),
+            // schema 1 (no apps): migrated by Dart on its next start, ignored natively until then
+            """{"schemaVersion":1,"enabled":true,"sources":["bank"],"mode":"hybrid","privacy":"local"}""",
             json(sources = """["crypto"]"""), json(sources = """["bank","bank"]"""), json(sources = """["Bank"]"""), json(sources = "\"bank\""),
             json(mode = "\"auto\""), json(mode = "\"Hybrid\""), json(mode = "1"),
             json(privacy = "\"cloud\""), json(privacy = "null"),

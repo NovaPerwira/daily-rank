@@ -6,6 +6,8 @@ import '../capture_settings.dart';
 import '../capture_settings_store.dart';
 import '../capture_status.dart';
 import '../notification_access.dart';
+import 'background_run_card.dart';
+import 'capture_consent.dart';
 
 String _categoryTitle(CaptureSourceCategory c) => switch (c) {
   CaptureSourceCategory.bank => 'Bank',
@@ -39,19 +41,17 @@ String _modeDescription(CaptureMode m) => switch (m) {
     'Semua transaksi menunggu konfirmasimu sebelum dicatat.',
 };
 
-/// Auto-capture settings: feature switch, source categories, mode, privacy and the real Android
-/// notification-access state. Settings come from [AutoCaptureSettingsStore]; access comes from
-/// [NotificationAccessStore]; the status shown is derived from both and never stored.
+/// Auto-capture settings: feature switch, source categories and apps, mode, privacy and the real Android
+/// notification-access state. Settings come from [AutoCaptureSettingsStore]; access and the apps that can be
+/// read come from [NotificationAccessStore]; the status shown is derived from both and never stored.
 class AutoCaptureScreen extends StatefulWidget {
   final AutoCaptureSettingsStore? settingsStore;
   final NotificationAccessStore? accessStore;
-  final Set<CaptureSourceCategory> verifiedSources;
   final VoidCallback? onManualEntry;
   const AutoCaptureScreen({
     super.key,
     this.settingsStore,
     this.accessStore,
-    this.verifiedSources = verifiedSourceCategories,
     this.onManualEntry,
   });
 
@@ -92,15 +92,46 @@ class _AutoCaptureScreenState extends State<AutoCaptureScreen>
     }
   }
 
+  /// The user first picks which apps may be read, then reads what access means. Only after both is
+  /// Android's settings page opened, with the picked apps (and their categories) already saved. When
+  /// access is already granted, picking the apps is all that is left, so Android settings stay closed.
   Future<void> _requestAccess() async {
-    final agreed = await showModalBottomSheet<bool>(
+    final apps = _access.apps;
+    final granted = _access.access == NotificationAccess.granted;
+    final chosen = await showModalBottomSheet<Set<String>>(
       context: context,
+      useRootNavigator: true, // above the shell bottom bar
       isScrollControlled: true,
       backgroundColor: AppColors.surface,
-      builder: (_) => const _AccessExplanationSheet(),
+      builder: (_) => _AccessSheet(
+        apps: apps,
+        initial: _settings.settings.apps,
+        pickOnly: granted,
+      ),
     );
-    if (agreed != true || !mounted) return;
+    if (chosen == null || chosen.isEmpty || !mounted) return;
+    final categories = {
+      for (final a in apps)
+        if (chosen.contains(a.packageName)) a.category,
+    };
+    final ok =
+        await _settings.setApps(chosen) &&
+        await _settings.setSources({
+          ..._settings.settings.sources,
+          ...categories,
+        });
+    if (!ok) {
+      Snack.show('Pengaturan tidak dapat disimpan. Coba lagi.', isError: true);
+      return;
+    }
+    if (!mounted || granted) return;
     await _access.openSystemSettings();
+  }
+
+  /// Off at once; on only after the user agreed to the purpose disclaimer.
+  Future<void> _setEnabled(bool on) async {
+    if (on && !await showCaptureConsent(context)) return;
+    await _change(_settings.setEnabled(on));
   }
 
   void _openManualEntry() =>
@@ -117,12 +148,15 @@ class _AutoCaptureScreenState extends State<AutoCaptureScreen>
       listenable: Listenable.merge([_settings, _access]),
       builder: (context, _) {
         final settings = _settings.settings;
+        final apps = _access.apps;
+        final verified = verifiedCategoriesOf(apps);
         final status = deriveAutoCaptureStatus(
           settings: settings,
           loadStatus: _settings.loadStatus,
           lastSaveFailed: _settings.lastSaveFailed,
           access: _access.access,
-          verified: widget.verifiedSources,
+          verified: verified,
+          appChosen: hasChosenApp(settings, apps),
         );
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
@@ -131,12 +165,16 @@ class _AutoCaptureScreenState extends State<AutoCaptureScreen>
               status: status,
               checking: !_access.checked,
               settings: settings,
-              verified: widget.verifiedSources,
+              verified: verified,
               access: _access,
               onRequestAccess: _requestAccess,
-              onEnable: () => _change(_settings.setEnabled(true)),
+              onEnable: () => _setEnabled(true),
               onResetSettings: () => _change(_settings.resetToDefaults()),
             ),
+            if (settings.enabled) ...[
+              const SizedBox(height: 16),
+              const BackgroundRunCard(),
+            ],
             const SizedBox(height: 16),
             _Section(
               'Pengaturan',
@@ -147,7 +185,7 @@ class _AutoCaptureScreenState extends State<AutoCaptureScreen>
                   subtitle:
                       'Membaca notifikasi transaksi dari aplikasi yang didukung',
                   value: settings.enabled,
-                  onChanged: (v) => _change(_settings.setEnabled(v)),
+                  onChanged: _setEnabled,
                 ),
               ],
             ),
@@ -155,11 +193,11 @@ class _AutoCaptureScreenState extends State<AutoCaptureScreen>
             _Section(
               'Sumber',
               children: [
-                for (final c in CaptureSourceCategory.values)
+                for (final c in CaptureSourceCategory.values) ...[
                   _ToggleRow(
                     icon: _categoryIcon(c),
                     title: _categoryTitle(c),
-                    subtitle: widget.verifiedSources.contains(c)
+                    subtitle: verified.contains(c)
                         ? _categorySubtitle(c)
                         : '${_categorySubtitle(c)} · belum ada aplikasi terverifikasi',
                     value: settings.sources.contains(c),
@@ -171,6 +209,16 @@ class _AutoCaptureScreenState extends State<AutoCaptureScreen>
                           )
                         : null,
                   ),
+                  for (final a in apps.where((a) => a.category == c))
+                    _AppRow(
+                      app: a,
+                      value: settings.apps.contains(a.packageName),
+                      onChanged:
+                          settings.enabled && settings.sources.contains(c)
+                          ? (v) => _change(_settings.setApp(a.packageName, v))
+                          : null,
+                    ),
+                ],
               ],
             ),
             const SizedBox(height: 16),
@@ -271,7 +319,7 @@ class _StatusCard extends StatelessWidget {
         Icons.check_circle_outline_rounded,
         AppColors.xpGreen,
         'Siap mencatat',
-        'Akses notifikasi sudah diberikan dan semua sumber yang kamu pilih punya aplikasi terverifikasi.',
+        'Akses notifikasi sudah diberikan. Hanya notifikasi dari aplikasi yang kamu pilih yang dibaca.',
       ),
       AutoCaptureState.partiallySupported => (
         Icons.rule_rounded,
@@ -304,6 +352,8 @@ class _StatusCard extends StatelessWidget {
             'Perubahan terakhir tidak tersimpan. Pengaturan sebelumnya masih berlaku.',
           AutoCaptureIssue.noSourceSelected =>
             'Pilih minimal satu sumber agar ada yang bisa dicatat.',
+          AutoCaptureIssue.noAppSelected =>
+            'Belum ada aplikasi yang kamu izinkan. Centang aplikasinya di bagian Sumber agar notifikasinya bisa dicatat.',
           AutoCaptureIssue.accessCheckFailed =>
             'Status akses notifikasi tidak dapat diperiksa. Coba lagi sebentar lagi.',
           AutoCaptureIssue.none => 'Ada masalah pada pengaturan.',
@@ -379,6 +429,11 @@ class _StatusCard extends StatelessWidget {
                         AutoCaptureIssue.settingsFromNewerVersion)) ...[
               const SizedBox(height: 14),
               TonalButton('Atur ulang pengaturan', onPressed: onResetSettings),
+            ],
+            if (status.state == AutoCaptureState.needsAction &&
+                status.issue == AutoCaptureIssue.noAppSelected) ...[
+              const SizedBox(height: 14),
+              PrimaryButton('Pilih aplikasi', onPressed: onRequestAccess),
             ],
             if (status.state == AutoCaptureState.needsAction &&
                 status.issue == AutoCaptureIssue.accessCheckFailed) ...[
@@ -476,6 +531,53 @@ class _ToggleRow extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 AppSwitch(value: value, onChanged: onChanged),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One app under its category: whether its notifications may be read.
+class _AppRow extends StatelessWidget {
+  final CaptureSourceApp app;
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+  const _AppRow({
+    required this.app,
+    required this.value,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onChanged != null;
+    return MergeSemantics(
+      child: InkWell(
+        onTap: enabled ? () => onChanged!(!value) : null,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.only(left: 54),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    app.label,
+                    style: TextStyle(
+                      color: enabled
+                          ? AppColors.textPrimary
+                          : AppColors.textMuted,
+                      fontSize: 14,
+                    ),
+                  ),
+                ),
+                Checkbox(
+                  value: value,
+                  onChanged: enabled ? (v) => onChanged!(v ?? false) : null,
+                ),
               ],
             ),
           ),
@@ -589,6 +691,8 @@ class _PrivacyCard extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 10),
+        const CapturePurposeNotice(),
+        const SizedBox(height: 10),
         Text(
           'Isi notifikasi diproses di perangkatmu. Isi notifikasi tidak diunggah, tidak ditulis ke log, dan tidak dikirim ke analitik.\n\n'
           'Perlu kamu tahu: akses notifikasi berarti Android mengizinkan aplikasi ini melihat notifikasi yang bisa berisi informasi sensitif. '
@@ -641,9 +745,150 @@ class _ManualEntryCard extends StatelessWidget {
   );
 }
 
-/// Shown before the user is sent to Android settings. Opening settings only happens on "Buka".
-class _AccessExplanationSheet extends StatelessWidget {
-  const _AccessExplanationSheet();
+/// Shown before the user is sent to Android settings. Step one: the user picks which apps may be read
+/// (nothing is pre-picked on first use). Step two: what notification access means. Pops the picked
+/// package names on "Buka Pengaturan Android", or null. With [pickOnly] (access already granted) there is
+/// no step two: "Simpan" pops the picked package names right away.
+class _AccessSheet extends StatefulWidget {
+  final List<CaptureSourceApp> apps;
+  final Set<String> initial;
+  final bool pickOnly;
+  const _AccessSheet({
+    required this.apps,
+    required this.initial,
+    this.pickOnly = false,
+  });
+
+  @override
+  State<_AccessSheet> createState() => _AccessSheetState();
+}
+
+class _AccessSheetState extends State<_AccessSheet> {
+  late final Set<String> _chosen = {
+    for (final a in widget.apps)
+      if (widget.initial.contains(a.packageName)) a.packageName,
+  };
+  bool _explaining = false;
+
+  Widget _title(String text) => Text(
+    text,
+    style: TextStyle(
+      color: AppColors.textPrimary,
+      fontSize: 18,
+      fontWeight: FontWeight.w700,
+    ),
+  );
+
+  List<Widget> _pickStep() => [
+    _title('Notifikasi mana yang boleh dibaca?'),
+    const SizedBox(height: 8),
+    Text(
+      widget.apps.isEmpty
+          ? 'Belum ada aplikasi bank, e-wallet, atau belanja yang didukung di versi ini, jadi akses notifikasi belum diperlukan.'
+          : 'Pilih aplikasinya. Notifikasi dari aplikasi lain tidak akan dibaca. Pilihan ini bisa diubah kapan saja.',
+      style: TextStyle(
+        color: AppColors.textSecondary,
+        fontSize: 13,
+        height: 1.4,
+      ),
+    ),
+    const SizedBox(height: 8),
+    for (final c in CaptureSourceCategory.values)
+      if (widget.apps.any((a) => a.category == c)) ...[
+        Padding(
+          padding: const EdgeInsets.only(top: 8, bottom: 2),
+          child: Row(
+            children: [
+              Icon(_categoryIcon(c), size: 18, color: AppColors.primary),
+              const SizedBox(width: 8),
+              Text(
+                _categoryTitle(c),
+                style: TextStyle(
+                  color: AppColors.textPrimary,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+        for (final a in widget.apps.where((a) => a.category == c))
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            title: Text(a.label),
+            value: _chosen.contains(a.packageName),
+            onChanged: (v) => setState(
+              () => v == true
+                  ? _chosen.add(a.packageName)
+                  : _chosen.remove(a.packageName),
+            ),
+          ),
+      ],
+    const SizedBox(height: 16),
+    if (widget.apps.isNotEmpty)
+      PrimaryButton(
+        widget.pickOnly ? 'Simpan' : 'Lanjut',
+        enabled: _chosen.isNotEmpty,
+        onPressed: _chosen.isEmpty
+            ? null
+            : widget.pickOnly
+            ? () => Navigator.of(context).pop(Set<String>.of(_chosen))
+            : () => setState(() => _explaining = true),
+      ),
+    const SizedBox(height: 8),
+    Center(
+      child: AppTextButton(
+        widget.apps.isEmpty ? 'Tutup' : 'Nanti saja',
+        onPressed: () => Navigator.of(context).pop(),
+      ),
+    ),
+  ];
+
+  List<Widget> _explainStep() {
+    final names = [
+      for (final a in widget.apps)
+        if (_chosen.contains(a.packageName)) a.label,
+    ].join(', ');
+    return [
+      _title('Sebelum membuka Pengaturan Android'),
+      const SizedBox(height: 14),
+      const CapturePurposeNotice(),
+      const SizedBox(height: 14),
+      _point(
+        Icons.filter_alt_outlined,
+        'Hanya notifikasi dari aplikasi yang kamu pilih yang dibaca: $names. Notifikasi lain diabaikan.',
+      ),
+      _point(
+        Icons.visibility_outlined,
+        'Android tetap menyebut akses ini sebagai akses ke semua notifikasi, termasuk pesan, kode OTP, dan saldo. Aplikasi ini hanya memproses yang kamu pilih.',
+      ),
+      _point(
+        Icons.phone_android_rounded,
+        'Notifikasi hanya diproses di perangkat ini. Isinya tidak diunggah dan tidak ditulis ke log.',
+      ),
+      _point(
+        Icons.toggle_off_rounded,
+        'Kamu bisa mencabut akses kapan saja di Pengaturan Android. Mencatat manual tetap berfungsi tanpa akses ini.',
+      ),
+      _point(
+        Icons.info_outline_rounded,
+        'Jika Android menampilkan peringatan "Setelan terbatas", buka Info aplikasi, ketuk menu ⋮, lalu pilih "Izinkan setelan terbatas".',
+      ),
+      const SizedBox(height: 8),
+      PrimaryButton(
+        'Buka Pengaturan Android',
+        onPressed: () => Navigator.of(context).pop(Set<String>.of(_chosen)),
+      ),
+      const SizedBox(height: 8),
+      Center(
+        child: AppTextButton(
+          'Ubah pilihan aplikasi',
+          onPressed: () => setState(() => _explaining = false),
+        ),
+      ),
+    ];
+  }
 
   Widget _point(IconData icon, String text) => Padding(
     padding: const EdgeInsets.only(bottom: 12),
@@ -676,47 +921,7 @@ class _AccessExplanationSheet extends StatelessWidget {
         children: [
           const SheetHandle(),
           const SizedBox(height: 16),
-          Text(
-            'Sebelum membuka Pengaturan Android',
-            style: TextStyle(
-              color: AppColors.textPrimary,
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 14),
-          _point(
-            Icons.visibility_outlined,
-            'Akses notifikasi memungkinkan aplikasi ini melihat semua notifikasi di perangkat, termasuk pesan, kode OTP, dan saldo.',
-          ),
-          _point(
-            Icons.phone_android_rounded,
-            'Notifikasi hanya diproses di perangkat ini. Isinya tidak diunggah dan tidak ditulis ke log.',
-          ),
-          _point(
-            Icons.filter_alt_outlined,
-            'Nantinya hanya aplikasi bank, e-wallet, dan belanja yang terverifikasi yang akan dibaca. Saat ini aplikasi belum membaca isi notifikasi apa pun.',
-          ),
-          _point(
-            Icons.toggle_off_rounded,
-            'Kamu bisa mencabut akses kapan saja di Pengaturan Android. Mencatat manual tetap berfungsi tanpa akses ini.',
-          ),
-          _point(
-            Icons.info_outline_rounded,
-            'Jika Android menampilkan peringatan "Setelan terbatas", buka Info aplikasi, ketuk menu ⋮, lalu pilih "Izinkan setelan terbatas".',
-          ),
-          const SizedBox(height: 8),
-          PrimaryButton(
-            'Buka Pengaturan Android',
-            onPressed: () => Navigator.of(context).pop(true),
-          ),
-          const SizedBox(height: 8),
-          Center(
-            child: AppTextButton(
-              'Nanti saja',
-              onPressed: () => Navigator.of(context).pop(false),
-            ),
-          ),
+          ...(_explaining ? _explainStep() : _pickStep()),
         ],
       ),
     ),

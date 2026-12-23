@@ -3,8 +3,20 @@ import 'capture_settings_store.dart';
 import 'notification_access.dart';
 
 /// Source categories that have at least one verified app (package ID and notification format checked
-/// against real, sanitized examples). Empty until such apps are provided, so the UI never claims support.
-const Set<CaptureSourceCategory> verifiedSourceCategories = {};
+/// against real, sanitized examples). Only what the Android side reports, so the UI never claims support.
+Set<CaptureSourceCategory> verifiedCategoriesOf(
+  Iterable<CaptureSourceApp> apps,
+) => {for (final a in apps) a.category};
+
+/// True when at least one available app is picked by the user and its category is switched on.
+bool hasChosenApp(
+  AutoCaptureSettings settings,
+  Iterable<CaptureSourceApp> apps,
+) => apps.any(
+  (a) =>
+      settings.apps.contains(a.packageName) &&
+      settings.sources.contains(a.category),
+);
 
 /// What the screen tells the user. Computed from settings, OS access and source support; never stored.
 enum AutoCaptureState {
@@ -36,6 +48,9 @@ enum AutoCaptureIssue {
   settingsFromNewerVersion,
   saveFailed,
   noSourceSelected,
+
+  /// Access is granted but the user has not picked any app to be read.
+  noAppSelected,
   accessCheckFailed,
 }
 
@@ -64,7 +79,8 @@ AutoCaptureStatus deriveAutoCaptureStatus({
   required CaptureSettingsLoadStatus loadStatus,
   required bool lastSaveFailed,
   required NotificationAccess access,
-  Set<CaptureSourceCategory> verified = verifiedSourceCategories,
+  required Set<CaptureSourceCategory> verified,
+  required bool appChosen,
 }) {
   if (access == NotificationAccess.unsupported) {
     return const AutoCaptureStatus(AutoCaptureState.unavailable);
@@ -108,6 +124,12 @@ AutoCaptureStatus deriveAutoCaptureStatus({
   final supported = settings.sources.intersection(verified);
   if (supported.isEmpty) {
     return const AutoCaptureStatus(AutoCaptureState.noVerifiedSources);
+  }
+  if (!appChosen) {
+    return const AutoCaptureStatus(
+      AutoCaptureState.needsAction,
+      AutoCaptureIssue.noAppSelected,
+    );
   }
   if (supported.length < settings.sources.length) {
     return const AutoCaptureStatus(AutoCaptureState.partiallySupported);

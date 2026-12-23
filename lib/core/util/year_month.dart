@@ -34,14 +34,17 @@ class YearMonth implements Comparable<YearMonth> {
   bool isBefore(YearMonth o) => compareTo(o) < 0;
 
   @override
-  int compareTo(YearMonth other) => (year * 12 + month).compareTo(other.year * 12 + other.month);
+  int compareTo(YearMonth other) =>
+      (year * 12 + month).compareTo(other.year * 12 + other.month);
 
   @override
-  bool operator ==(Object other) => other is YearMonth && other.year == year && other.month == month;
+  bool operator ==(Object other) =>
+      other is YearMonth && other.year == year && other.month == month;
 
   @override
   int get hashCode => year * 12 + month;
 
   @override
-  String toString() => '${year.toString().padLeft(4, '0')}-${month.toString().padLeft(2, '0')}';
+  String toString() =>
+      '${year.toString().padLeft(4, '0')}-${month.toString().padLeft(2, '0')}';
 }

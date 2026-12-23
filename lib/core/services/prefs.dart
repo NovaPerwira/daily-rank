@@ -13,7 +13,9 @@ class Env {
       final v = dotenv.env[key];
       if (v == null) return fallback;
       var s = v.trim();
-      if (s.length >= 2 && ((s.startsWith('"') && s.endsWith('"')) || (s.startsWith("'") && s.endsWith("'")))) {
+      if (s.length >= 2 &&
+          ((s.startsWith('"') && s.endsWith('"')) ||
+              (s.startsWith("'") && s.endsWith("'")))) {
         s = s.substring(1, s.length - 1);
       } else {
         final i = s.indexOf(' #');
@@ -25,18 +27,25 @@ class Env {
     }
   }
 
-  static String get supabaseUrl => get('SUPABASE_URL', 'https://YOUR_PROJECT_ID.supabase.co');
-  static String get supabaseAnonKey => get('SUPABASE_ANON_KEY', 'YOUR_ANON_KEY_HERE');
+  static String get supabaseUrl =>
+      get('SUPABASE_URL', 'https://YOUR_PROJECT_ID.supabase.co');
+  static String get supabaseAnonKey =>
+      get('SUPABASE_ANON_KEY', 'YOUR_ANON_KEY_HERE');
   static String get aiProvider => get('AI_PROVIDER', 'gemini');
   // Release builds must never embed provider keys; AI goes through the ai-proxy Edge Function.
   static String get geminiApiKey => kReleaseMode ? '' : get('GEMINI_API_KEY');
-  static String get openRouterApiKey => kReleaseMode ? '' : get('OPENROUTER_API_KEY');
-  static String get openRouterModel => get('OPENROUTER_MODEL', 'google/gemini-2.5-flash-lite');
+  static String get openRouterApiKey =>
+      kReleaseMode ? '' : get('OPENROUTER_API_KEY');
+  static String get openRouterModel =>
+      get('OPENROUTER_MODEL', 'google/gemini-2.5-flash-lite');
   static String get reownProjectId => get('REOWN_PROJECT_ID');
   static String get web3AppUrl => get('WEB3_APP_URL');
-  static String get membershipProductId => get('MEMBERSHIP_PRODUCT_ID', 'liferank_pendamping');
-  static String get membershipMonthlyBasePlan => get('MEMBERSHIP_MONTHLY_BASE_PLAN', 'monthly');
-  static String get membershipYearlyBasePlan => get('MEMBERSHIP_YEARLY_BASE_PLAN', 'yearly');
+  static String get membershipProductId =>
+      get('MEMBERSHIP_PRODUCT_ID', 'liferank_pendamping');
+  static String get membershipMonthlyBasePlan =>
+      get('MEMBERSHIP_MONTHLY_BASE_PLAN', 'monthly');
+  static String get membershipYearlyBasePlan =>
+      get('MEMBERSHIP_YEARLY_BASE_PLAN', 'yearly');
 }
 
 /// SharedPreferences with synchronous reads (the instance is loaded once at start-up).
@@ -53,7 +62,8 @@ class Prefs {
   static void useInstance(SharedPreferences p) => _p = p;
 
   static String? getString(String key) => _p.getString(key);
-  static Future<bool> setString(String key, String value) => _p.setString(key, value);
+  static Future<bool> setString(String key, String value) =>
+      _p.setString(key, value);
 
   static bool? getBool(String key) => _p.getBool(key);
   static Future<bool> setBool(String key, bool value) => _p.setBool(key, value);
@@ -62,10 +72,12 @@ class Prefs {
   static Future<bool> setInt(String key, int value) => _p.setInt(key, value);
 
   static double? getDouble(String key) => _p.getDouble(key);
-  static Future<bool> setDouble(String key, double value) => _p.setDouble(key, value);
+  static Future<bool> setDouble(String key, double value) =>
+      _p.setDouble(key, value);
 
   static List<String>? getStringList(String key) => _p.getStringList(key);
-  static Future<bool> setStringList(String key, List<String> value) => _p.setStringList(key, value);
+  static Future<bool> setStringList(String key, List<String> value) =>
+      _p.setStringList(key, value);
 
   static bool contains(String key) => _p.containsKey(key);
   static Future<bool> remove(String key) => _p.remove(key);
@@ -81,7 +93,8 @@ class Prefs {
     }
   }
 
-  static Future<bool> setJson(String key, Object? value) => _p.setString(key, jsonEncode(value));
+  static Future<bool> setJson(String key, Object? value) =>
+      _p.setString(key, jsonEncode(value));
 }
 
 /// Local caches are namespaced per account; unowned legacy keys are never auto-imported.

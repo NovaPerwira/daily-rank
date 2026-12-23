@@ -12,13 +12,19 @@ class BackupService {
   static const _encoder = JsonEncoder.withIndent('  ');
 
   static Future<List<Json>> _fetchAll(String userId) async {
-    final rows = await Supa.client.from('transactions').select().eq('user_id', userId).order('date', ascending: false);
+    final rows = await Supa.client
+        .from('transactions')
+        .select()
+        .eq('user_id', userId)
+        .order('date', ascending: false);
     return jsonObjects(rows);
   }
 
   /// Splits legacy "Category — Note" values.
   static (String?, String?) _splitCategory(String? rawCat, String? rawNote) {
-    if ((rawNote == null || rawNote.trim().isEmpty) && rawCat != null && rawCat.contains(' — ')) {
+    if ((rawNote == null || rawNote.trim().isEmpty) &&
+        rawCat != null &&
+        rawCat.contains(' — ')) {
       final parts = rawCat.split(' — ');
       return (parts[0].trim(), parts.sublist(1).join(' — ').trim());
     }
@@ -30,10 +36,13 @@ class BackupService {
   static Future<void> exportTransactionsCsv(String userId) async {
     try {
       final rows = <List<String>>[
-        ['id', 'type', 'category', 'note', 'amount', 'income_type', 'date']
+        ['id', 'type', 'category', 'note', 'amount', 'income_type', 'date'],
       ];
       for (final row in await _fetchAll(userId)) {
-        final (cat, note) = _splitCategory(row.str('category'), row.str('note'));
+        final (cat, note) = _splitCategory(
+          row.str('category'),
+          row.str('note'),
+        );
         rows.add([
           row.str('id') ?? '',
           row.str('type') ?? 'expense',
@@ -45,7 +54,12 @@ class BackupService {
         ]);
       }
       final stamp = Dates.format(DateTime.now(), 'yyyyMMdd_HHmmss');
-      await _shareFile('transactions_backup_$stamp.csv', toCsv(rows), 'text/csv', 'kavushion - Transactions Backup (CSV)');
+      await _shareFile(
+        'transactions_backup_$stamp.csv',
+        toCsv(rows),
+        'text/csv',
+        'kavushion - Transactions Backup (CSV)',
+      );
     } catch (e) {
       throw StateError('Gagal mengekspor transaksi ke CSV: $e');
     }
@@ -58,7 +72,10 @@ class BackupService {
       for (final row in await _fetchAll(userId)) {
         final type = row.str('type') ?? 'expense';
         final amount = row.dbl('amount') ?? 0.0;
-        final (cat, note) = _splitCategory(row.str('category'), row.str('note'));
+        final (cat, note) = _splitCategory(
+          row.str('category'),
+          row.str('note'),
+        );
         switch (type) {
           case 'income':
             income += amount;
@@ -93,23 +110,45 @@ class BackupService {
         'transactions': items,
       };
       final stamp = Dates.format(DateTime.now(), 'yyyyMMdd_HHmmss');
-      await _shareFile('transactions_backup_$stamp.json', _encoder.convert(backup), 'application/json', 'kavushion - Transactions Backup (JSON)');
+      await _shareFile(
+        'transactions_backup_$stamp.json',
+        _encoder.convert(backup),
+        'application/json',
+        'kavushion - Transactions Backup (JSON)',
+      );
     } catch (e) {
       throw StateError('Gagal mengekspor transaksi ke JSON: $e');
     }
   }
 
-  static Future<void> _shareFile(String fileName, String content, String mimeType, String subject) async {
-    final file = XFile.fromData(utf8.encode(content), name: fileName, mimeType: mimeType);
+  static Future<void> _shareFile(
+    String fileName,
+    String content,
+    String mimeType,
+    String subject,
+  ) async {
+    final file = XFile.fromData(
+      utf8.encode(content),
+      name: fileName,
+      mimeType: mimeType,
+    );
     await Share.shareXFiles([file], text: subject, subject: subject);
   }
 
   // ── CSV (RFC 4180) ──────────────────────────────────────────────────────
 
   static String toCsv(List<List<String>> rows) => rows
-      .map((row) => row.map((field) {
-            final needsQuote = field.contains(',') || field.contains('"') || field.contains('\n') || field.contains('\r');
-            return needsQuote ? '"${field.replaceAll('"', '""')}"' : field;
-          }).join(','))
+      .map(
+        (row) => row
+            .map((field) {
+              final needsQuote =
+                  field.contains(',') ||
+                  field.contains('"') ||
+                  field.contains('\n') ||
+                  field.contains('\r');
+              return needsQuote ? '"${field.replaceAll('"', '""')}"' : field;
+            })
+            .join(','),
+      )
       .join('\r\n');
 }

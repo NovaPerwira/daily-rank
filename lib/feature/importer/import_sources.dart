@@ -45,7 +45,13 @@ class Extracted {
   final List<List<String>>? rows;
   final int pages;
   final bool ocr;
-  const Extracted(this.kind, {this.text, this.rows, this.pages = 0, this.ocr = false});
+  const Extracted(
+    this.kind, {
+    this.text,
+    this.rows,
+    this.pages = 0,
+    this.ocr = false,
+  });
 }
 
 /// File reading, type detection, OCR (ML Kit, on-device, mobile only) and the opt-in AI fallback.
@@ -53,10 +59,16 @@ class ImportSources {
   ImportSources._();
 
   /// On-device OCR is only available through ML Kit on Android and iOS.
-  static bool get ocrSupported => !kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS);
+  static bool get ocrSupported =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
 
   static void checkSize(Uint8List bytes) {
-    if (bytes.length > ImportLimits.maxBytes) throw ArgumentError('File terlalu besar (maks ${ImportLimits.maxBytes ~/ 1024 ~/ 1024} MB)');
+    if (bytes.length > ImportLimits.maxBytes)
+      throw ArgumentError(
+        'File terlalu besar (maks ${ImportLimits.maxBytes ~/ 1024 ~/ 1024} MB)',
+      );
   }
 
   /// Magic bytes first, then the extension: names and MIME types from file pickers are often wrong.
@@ -64,36 +76,71 @@ class ImportSources {
     int at(int i) => i < bytes.length ? bytes[i] : -1;
     final dot = name.lastIndexOf('.');
     final ext = dot < 0 ? '' : name.substring(dot + 1).toLowerCase();
-    if (bytes.length >= 4 && at(0) == 0x25 && at(1) == 0x50 && at(2) == 0x44 && at(3) == 0x46) return SourceKind.pdf;
+    if (bytes.length >= 4 &&
+        at(0) == 0x25 &&
+        at(1) == 0x50 &&
+        at(2) == 0x44 &&
+        at(3) == 0x46)
+      return SourceKind.pdf;
     if (bytes.length >= 4 && at(0) == 0x50 && at(1) == 0x4B) {
-      return (ext == 'xlsx' || latin1.decode(bytes.sublist(0, math.min(bytes.length, 4096))).contains('xl/')) ? SourceKind.xlsx : SourceKind.unknown;
+      return (ext == 'xlsx' ||
+              latin1
+                  .decode(bytes.sublist(0, math.min(bytes.length, 4096)))
+                  .contains('xl/'))
+          ? SourceKind.xlsx
+          : SourceKind.unknown;
     }
-    if (bytes.length >= 8 && at(0) == 0xD0 && at(1) == 0xCF && at(2) == 0x11 && at(3) == 0xE0) return SourceKind.xls;
-    if (ReceiptParserService.detectImageMimeType(bytes) != null) return SourceKind.image;
+    if (bytes.length >= 8 &&
+        at(0) == 0xD0 &&
+        at(1) == 0xCF &&
+        at(2) == 0x11 &&
+        at(3) == 0xE0)
+      return SourceKind.xls;
+    if (ReceiptParserService.detectImageMimeType(bytes) != null)
+      return SourceKind.image;
     if (ext == 'json') return SourceKind.json;
     // Unknown extension: treat as text only if it decodes to mostly printable characters.
-    final text = decodeText(Uint8List.sublistView(bytes, 0, math.min(bytes.length, 8192)));
+    final text = decodeText(
+      Uint8List.sublistView(bytes, 0, math.min(bytes.length, 8192)),
+    );
     if (text.isEmpty) return SourceKind.unknown;
     final ok = text.runes.where((r) {
       final c = String.fromCharCode(r);
-      return c.toLowerCase() != c.toUpperCase() || RegExp(r'[0-9\s]').hasMatch(c) || '.,;:/-()|\t"\'+_Rp'.contains(c);
+      return c.toLowerCase() != c.toUpperCase() ||
+          RegExp(r'[0-9\s]').hasMatch(c) ||
+          '.,;:/-()|\t"\'+_Rp'.contains(c);
     }).length;
     return ok >= text.runes.length * 0.85 ? SourceKind.csv : SourceKind.unknown;
   }
 
-  static Future<Extracted> extract(Uint8List bytes, String name, void Function(String) onProgress) async {
+  static Future<Extracted> extract(
+    Uint8List bytes,
+    String name,
+    void Function(String) onProgress,
+  ) async {
     final kind = detect(bytes, name);
     switch (kind) {
       case SourceKind.xlsx:
-        return Extracted(kind, rows: readXlsx(bytes, maxRows: ImportLimits.maxRows));
+        return Extracted(
+          kind,
+          rows: readXlsx(bytes, maxRows: ImportLimits.maxRows),
+        );
       case SourceKind.xls:
-        return Extracted(kind, rows: XlsReader.read(bytes, maxRows: ImportLimits.maxRows));
+        return Extracted(
+          kind,
+          rows: XlsReader.read(bytes, maxRows: ImportLimits.maxRows),
+        );
       case SourceKind.pdf:
         final t = await _pdfTextLayer(bytes, onProgress);
         if (t != null) return t;
-        throw ArgumentError('PDF ini berupa hasil scan (tanpa teks). Ambil screenshot atau foto halamannya, lalu impor sebagai gambar.');
+        throw ArgumentError(
+          'PDF ini berupa hasil scan (tanpa teks). Ambil screenshot atau foto halamannya, lalu impor sebagai gambar.',
+        );
       case SourceKind.image:
-        if (!ocrSupported) throw StateError('Membaca teks dari gambar (OCR) hanya tersedia di aplikasi Android/iOS. Impor CSV/Excel atau tempel teksnya.');
+        if (!ocrSupported)
+          throw StateError(
+            'Membaca teks dari gambar (OCR) hanya tersedia di aplikasi Android/iOS. Impor CSV/Excel atau tempel teksnya.',
+          );
         onProgress('Membaca teks dari gambar (OCR di perangkat)…');
         return Extracted(kind, text: await ocr(bytes), pages: 1, ocr: true);
       case SourceKind.json:
@@ -101,7 +148,9 @@ class ImportSources {
       case SourceKind.csv:
         return Extracted(kind, text: decodeText(bytes));
       default:
-        throw ArgumentError('Format file tidak dikenali. Coba CSV, Excel (.xlsx), PDF, foto/screenshot, atau tempel teksnya.');
+        throw ArgumentError(
+          'Format file tidak dikenali. Coba CSV, Excel (.xlsx), PDF, foto/screenshot, atau tempel teksnya.',
+        );
     }
   }
 
@@ -115,7 +164,10 @@ class ImportSources {
       if (v is List) arr = v;
     }
     if (arr == null) throw ArgumentError('JSON tidak berisi daftar transaksi');
-    final objects = arr.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+    final objects = arr
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
     final keys = <String>[];
     for (final o in objects) {
       for (final k in o.keys) {
@@ -127,21 +179,30 @@ class ImportSources {
       for (final o in objects)
         [
           for (final k in keys)
-            (o[k] == null || o[k] is Map || o[k] is List) ? '' : o[k].toString(),
-        ]
+            (o[k] == null || o[k] is Map || o[k] is List)
+                ? ''
+                : o[k].toString(),
+        ],
     ];
   }
 
   /// Digital PDF (e-statements): read the embedded text directly — fast and exact. Returns null for
   /// scanned PDFs (little or no text).
-  static Future<Extracted?> _pdfTextLayer(Uint8List bytes, void Function(String) onProgress) async {
+  static Future<Extracted?> _pdfTextLayer(
+    Uint8List bytes,
+    void Function(String) onProgress,
+  ) async {
     onProgress('Membaca teks PDF…');
     PdfDocument? doc;
     try {
       doc = PdfDocument(inputBytes: bytes);
       final pages = doc.pages.count;
       final last = math.min(pages, ImportLimits.maxPdfPages) - 1;
-      final text = PdfTextExtractor(doc).extractText(startPageIndex: 0, endPageIndex: last < 0 ? 0 : last, layoutText: true);
+      final text = PdfTextExtractor(doc).extractText(
+        startPageIndex: 0,
+        endPageIndex: last < 0 ? 0 : last,
+        layoutText: true,
+      );
       final letters = text.runes.where((r) {
         final c = String.fromCharCode(r);
         return c.toLowerCase() != c.toUpperCase() || RegExp(r'\d').hasMatch(c);
@@ -151,7 +212,9 @@ class ImportSources {
     } catch (e) {
       final m = e.toString().toLowerCase();
       if (m.contains('password') || m.contains('encrypt')) {
-        throw ArgumentError('PDF terkunci password. Buka kunci PDF dulu lalu impor ulang.');
+        throw ArgumentError(
+          'PDF terkunci password. Buka kunci PDF dulu lalu impor ulang.',
+        );
       }
       return null; // damaged text layer
     } finally {
@@ -163,11 +226,15 @@ class ImportSources {
   /// statement's date / description / amount columns end up on one line again.
   static Future<String> ocr(Uint8List imageBytes) async {
     final dir = await getTemporaryDirectory();
-    final file = File('${dir.path}/ocr_${DateTime.now().microsecondsSinceEpoch}.img');
+    final file = File(
+      '${dir.path}/ocr_${DateTime.now().microsecondsSinceEpoch}.img',
+    );
     await file.writeAsBytes(imageBytes);
     final recognizer = TextRecognizer(script: TextRecognitionScript.latin);
     try {
-      final result = await recognizer.processImage(InputImage.fromFilePath(file.path));
+      final result = await recognizer.processImage(
+        InputImage.fromFilePath(file.path),
+      );
       final lines = <_OcrLine>[];
       for (final b in result.blocks) {
         for (final l in b.lines) {
@@ -188,7 +255,13 @@ class ImportSources {
         }
         rows.add([l]);
       }
-      return rows.map((r) => (r..sort((a, b) => a.x.compareTo(b.x))).map((e) => e.text).join('  ')).join('\n');
+      return rows
+          .map(
+            (r) => (r..sort((a, b) => a.x.compareTo(b.x)))
+                .map((e) => e.text)
+                .join('  '),
+          )
+          .join('\n');
     } finally {
       await recognizer.close();
       try {
@@ -202,7 +275,14 @@ class ImportSources {
     final r = ReceiptParserService.parse(text);
     final total = r.grandTotal;
     if (total == null) return null;
-    final datedLines = text.split('\n').where((l) => DateParser.numericTokens(l.length > 14 ? l.substring(0, 14) : l).isNotEmpty).length;
+    final datedLines = text
+        .split('\n')
+        .where(
+          (l) => DateParser.numericTokens(
+            l.length > 14 ? l.substring(0, 14) : l,
+          ).isNotEmpty,
+        )
+        .length;
     if (datedLines > 2 || r.merchant == null) return null;
     final date = r.transactionDate == null ? '' : Dates.iso(r.transactionDate!);
     return '$date ${r.merchant} (struk ${r.items.length} item) DB ${total.toInt()}';
@@ -211,22 +291,39 @@ class ImportSources {
   /// Opt-in AI fallback: only called after the user agrees to send this file's content. The answer is
   /// converted to plain lines and goes through the same local validation.
   static Future<String> aiExtract(String? text, Uint8List? image) async {
-    final prompt = '''
+    final prompt =
+        '''
 Ekstrak SEMUA transaksi keuangan dari ${image != null ? 'gambar' : 'teks'} ini (mutasi rekening, e-wallet, atau struk).
 Balas HANYA JSON array: [{"date":"YYYY-MM-DD atau null jika tidak terlihat","description":"...","amount":angka tanpa simbol,"direction":"out|in|unknown"}]
 Jangan menebak tanggal yang tidak tertulis. Jangan mengarang transaksi.
 ${text == null ? '' : (text.length > 12000 ? text.substring(0, 12000) : text)}
 ''';
-    final raw = await AiClient.complete(prompt, image: image, mimeType: image == null ? null : ReceiptParserService.detectImageMimeType(image));
+    final raw = await AiClient.complete(
+      prompt,
+      image: image,
+      mimeType: image == null
+          ? null
+          : ReceiptParserService.detectImageMimeType(image),
+    );
     final parsed = jsonDecode(AiClient.cleanJson(raw));
-    if (parsed is! List) throw StateError('AI tidak mengembalikan daftar transaksi');
-    return jsonObjects(parsed).map((o) {
-      final dir = switch (o.str('direction')) { 'out' => 'DB', 'in' => 'CR', _ => '' };
-      final amountRaw = (o.str('amount') ?? '').replaceAll(RegExp(r'[^0-9.]'), '');
-      final amount = double.tryParse(amountRaw)?.toInt().toString() ?? '';
-      final date = o.str('date');
-      return '${(date == null || date == 'null') ? '' : date} ${(o.str('description') ?? '').replaceAll('\n', ' ')} $dir $amount';
-    }).join('\n');
+    if (parsed is! List)
+      throw StateError('AI tidak mengembalikan daftar transaksi');
+    return jsonObjects(parsed)
+        .map((o) {
+          final dir = switch (o.str('direction')) {
+            'out' => 'DB',
+            'in' => 'CR',
+            _ => '',
+          };
+          final amountRaw = (o.str('amount') ?? '').replaceAll(
+            RegExp(r'[^0-9.]'),
+            '',
+          );
+          final amount = double.tryParse(amountRaw)?.toInt().toString() ?? '';
+          final date = o.str('date');
+          return '${(date == null || date == 'null') ? '' : date} ${(o.str('description') ?? '').replaceAll('\n', ' ')} $dir $amount';
+        })
+        .join('\n');
   }
 }
 

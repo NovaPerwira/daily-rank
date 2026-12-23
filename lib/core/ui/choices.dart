@@ -13,7 +13,16 @@ class ChoiceCard extends StatelessWidget {
   final String? description;
   final String? badge;
 
-  const ChoiceCard(this.label, {super.key, required this.selected, required this.onTap, this.multi = false, this.emoji, this.description, this.badge});
+  const ChoiceCard(
+    this.label, {
+    super.key,
+    required this.selected,
+    required this.onTap,
+    this.multi = false,
+    this.emoji,
+    this.description,
+    this.badge,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -36,38 +45,84 @@ class ChoiceCard extends StatelessWidget {
               decoration: BoxDecoration(
                 color: selected ? AppColors.primary.al(0.15) : AppColors.card,
                 borderRadius: r,
-                border: Border.all(color: selected ? AppColors.primary : AppColors.cardBorder, width: selected ? 2 : 1),
+                border: Border.all(
+                  color: selected ? AppColors.primary : AppColors.cardBorder,
+                  width: selected ? 2 : 1,
+                ),
               ),
-              child: Row(children: [
-                if (emoji != null) ...[Text(emoji!, style: const TextStyle(fontSize: 22)), const SizedBox(width: 14)],
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Row(children: [
-                      Flexible(
-                        child: Text(label,
-                            style: TextStyle(color: AppColors.textPrimary, fontSize: 15, fontWeight: selected ? FontWeight.w700 : FontWeight.w500)),
-                      ),
-                      if (badge != null) ...[
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                          decoration: BoxDecoration(color: AppColors.primary.al(0.12), borderRadius: BorderRadius.circular(50)),
-                          child: Text(badge!, style: TextStyle(color: AppColors.primary, fontSize: 11, fontWeight: FontWeight.w700)),
+              child: Row(
+                children: [
+                  if (emoji != null) ...[
+                    Text(emoji!, style: const TextStyle(fontSize: 22)),
+                    const SizedBox(width: 14),
+                  ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                label,
+                                style: TextStyle(
+                                  color: AppColors.textPrimary,
+                                  fontSize: 15,
+                                  fontWeight: selected
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                            if (badge != null) ...[
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.primary.al(0.12),
+                                  borderRadius: BorderRadius.circular(50),
+                                ),
+                                child: Text(
+                                  badge!,
+                                  style: TextStyle(
+                                    color: AppColors.primary,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
+                        if (description != null)
+                          Text(
+                            description!,
+                            style: TextStyle(
+                              color: AppColors.textSecondary,
+                              fontSize: 13,
+                              height: 1.4,
+                            ),
+                          ),
                       ],
-                    ]),
-                    if (description != null) Text(description!, style: TextStyle(color: AppColors.textSecondary, fontSize: 13, height: 1.4)),
-                  ]),
-                ),
-                const SizedBox(width: 12),
-                Icon(
-                  multi
-                      ? (selected ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded)
-                      : (selected ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded),
-                  size: 22,
-                  color: selected ? AppColors.primary : AppColors.textMuted,
-                ),
-              ]),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Icon(
+                    multi
+                        ? (selected
+                              ? Icons.check_box_rounded
+                              : Icons.check_box_outline_blank_rounded)
+                        : (selected
+                              ? Icons.check_circle_rounded
+                              : Icons.radio_button_unchecked_rounded),
+                    size: 22,
+                    color: selected ? AppColors.primary : AppColors.textMuted,
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -103,7 +158,9 @@ class MoneyInput extends StatefulWidget {
 }
 
 class _MoneyInputState extends State<MoneyInput> {
-  late final TextEditingController _c = TextEditingController(text: moneyText(int.tryParse(widget.value)));
+  late final TextEditingController _c = TextEditingController(
+    text: moneyText(int.tryParse(widget.value)),
+  );
 
   @override
   void didUpdateWidget(covariant MoneyInput old) {
@@ -111,7 +168,10 @@ class _MoneyInputState extends State<MoneyInput> {
     // External changes (e.g. quick-pick chips) update the field; typing already matches.
     if (widget.value != digitsOnly(_c.text)) {
       final t = moneyText(int.tryParse(widget.value));
-      _c.value = TextEditingValue(text: t, selection: TextSelection.collapsed(offset: t.length));
+      _c.value = TextEditingValue(
+        text: t,
+        selection: TextSelection.collapsed(offset: t.length),
+      );
     }
   }
 
@@ -123,26 +183,28 @@ class _MoneyInputState extends State<MoneyInput> {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: widget.padding,
-        child: AppTextField(
-          controller: _c,
-          label: widget.label,
-          hint: '0',
-          prefix: 'Rp ',
-          keyboardType: TextInputType.number,
-          inputFormatters: const [ThousandsFormatter()],
-          onChanged: (v) => widget.onChanged(digitsOnly(v)),
-          imeAction: widget.action,
-          isError: widget.isError,
-          supportingText: widget.supportingText,
-          autoFocus: widget.autoFocus,
-        ),
-      );
+    padding: widget.padding,
+    child: AppTextField(
+      controller: _c,
+      label: widget.label,
+      hint: '0',
+      prefix: 'Rp ',
+      keyboardType: TextInputType.number,
+      inputFormatters: const [ThousandsFormatter()],
+      onChanged: (v) => widget.onChanged(digitsOnly(v)),
+      imeAction: widget.action,
+      isError: widget.isError,
+      supportingText: widget.supportingText,
+      autoFocus: widget.autoFocus,
+    ),
+  );
 }
 
 /// Digits only, no leading zeros, max 15 digits.
 String digitsOnly(String s) {
-  final d = s.replaceAll(RegExp(r'[^0-9]'), '').replaceFirst(RegExp(r'^0+'), '');
+  final d = s
+      .replaceAll(RegExp(r'[^0-9]'), '')
+      .replaceFirst(RegExp(r'^0+'), '');
   return d.length > 15 ? d.substring(0, 15) : d;
 }
 
@@ -191,42 +253,47 @@ class AmountQuestion extends StatefulWidget {
 }
 
 class _AmountQuestionState extends State<AmountQuestion> {
-  late bool _exact = widget.value != null && widget.options.every((o) => o.amount != widget.value);
+  late bool _exact =
+      widget.value != null &&
+      widget.options.every((o) => o.amount != widget.value);
   late String _text = _exact ? (widget.value?.toString() ?? '') : '';
 
   @override
-  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        for (final o in widget.options)
-          ChoiceCard(
-            o.label,
-            emoji: o.emoji,
-            selected: !_exact && widget.value == o.amount,
-            onTap: () {
-              setState(() => _exact = false);
-              widget.onChanged(o.amount);
-            },
-          ),
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      for (final o in widget.options)
         ChoiceCard(
-          widget.exactLabel,
-          emoji: '✏️',
-          selected: _exact,
+          o.label,
+          emoji: o.emoji,
+          selected: !_exact && widget.value == o.amount,
           onTap: () {
-            setState(() => _exact = true);
-            widget.onChanged(moneyValue(_text));
+            setState(() => _exact = false);
+            widget.onChanged(o.amount);
           },
         ),
-        if (_exact)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: MoneyInput(
-              value: _text,
-              label: widget.fieldLabel,
-              autoFocus: true,
-              onChanged: (v) {
-                setState(() => _text = v);
-                widget.onChanged(moneyValue(v));
-              },
-            ),
+      ChoiceCard(
+        widget.exactLabel,
+        emoji: '✏️',
+        selected: _exact,
+        onTap: () {
+          setState(() => _exact = true);
+          widget.onChanged(moneyValue(_text));
+        },
+      ),
+      if (_exact)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: MoneyInput(
+            value: _text,
+            label: widget.fieldLabel,
+            autoFocus: true,
+            onChanged: (v) {
+              setState(() => _text = v);
+              widget.onChanged(moneyValue(v));
+            },
           ),
-      ]);
+        ),
+    ],
+  );
 }

@@ -10,7 +10,13 @@ class AiQuota {
   final int used;
   final int remaining;
   final String? resetsAt;
-  const AiQuota(this.tier, this.limit, this.used, this.remaining, this.resetsAt);
+  const AiQuota(
+    this.tier,
+    this.limit,
+    this.used,
+    this.remaining,
+    this.resetsAt,
+  );
 
   /// Null when the object is not a complete quota block, so a malformed reply never invents numbers.
   static AiQuota? fromJson(Json? o) {

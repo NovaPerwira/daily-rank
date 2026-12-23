@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../theme/app_colors.dart';
+import '../../feature/closeday/calm_mode.dart';
 import 'components.dart';
 
 /// Text for sharing an unlocked achievement. Names and amounts are never included, only the badge.
@@ -11,9 +12,16 @@ String achievementShareText(String emoji, String title, String description) =>
     '$emoji Aku baru dapat achievement "$title" di LifeRank!\n$description\n\nYuk ikut bangun kebiasaan keuanganmu juga.';
 
 /// Opens the system share sheet with the achievement text.
-Future<void> shareAchievement(String emoji, String title, String description) async {
+Future<void> shareAchievement(
+  String emoji,
+  String title,
+  String description,
+) async {
   try {
-    await Share.share(achievementShareText(emoji, title, description), subject: 'Bagikan achievement');
+    await Share.share(
+      achievementShareText(emoji, title, description),
+      subject: 'Bagikan achievement',
+    );
   } catch (_) {}
 }
 
@@ -45,13 +53,22 @@ class RespectOverlay extends OverlayData {
 class Overlays {
   Overlays._();
 
-  static final ValueNotifier<OverlayData?> current = ValueNotifier<OverlayData?>(null);
+  static final ValueNotifier<OverlayData?> current =
+      ValueNotifier<OverlayData?>(null);
 
-  static void achievement(String title, String description, int xpReward) => current.value = AchievementOverlay(title, description, xpReward);
+  // Mode tenang hides every game popup; the reward itself is still paid.
+  static void achievement(String title, String description, int xpReward) {
+    if (CalmMode.on) return;
+    current.value = AchievementOverlay(title, description, xpReward);
+  }
 
-  static void rankUp(String newRank, String emoji, Color rankColor) => current.value = RankUpOverlay(newRank, emoji, rankColor);
+  static void rankUp(String newRank, String emoji, Color rankColor) {
+    if (CalmMode.on) return;
+    current.value = RankUpOverlay(newRank, emoji, rankColor);
+  }
 
-  static void respect([VoidCallback onContinue = RespectOverlay._noop]) => current.value = RespectOverlay(onContinue);
+  static void respect([VoidCallback onContinue = RespectOverlay._noop]) =>
+      current.value = RespectOverlay(onContinue);
 
   static void dismiss() => current.value = null;
 }
@@ -62,35 +79,53 @@ class OverlayHost extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<OverlayData?>(
-        valueListenable: Overlays.current,
-        builder: (context, o, _) {
-          if (o == null) return const SizedBox.shrink();
-          return switch (o) {
-            AchievementOverlay() => _Scrim(onTap: Overlays.dismiss, child: _AchievementPopup(o)),
-            RankUpOverlay() => _Scrim(onTap: Overlays.dismiss, color: const Color(0xB3000000), child: _RankUpCelebration(o)),
-            RespectOverlay() => _Scrim(onTap: Overlays.dismiss, child: _RespectModal(o)),
-          };
-        },
-      );
+    valueListenable: Overlays.current,
+    builder: (context, o, _) {
+      if (o == null) return const SizedBox.shrink();
+      return switch (o) {
+        AchievementOverlay() => _Scrim(
+          onTap: Overlays.dismiss,
+          child: _AchievementPopup(o),
+        ),
+        RankUpOverlay() => _Scrim(
+          onTap: Overlays.dismiss,
+          color: const Color(0xB3000000),
+          child: _RankUpCelebration(o),
+        ),
+        RespectOverlay() => _Scrim(
+          onTap: Overlays.dismiss,
+          child: _RespectModal(o),
+        ),
+      };
+    },
+  );
 }
 
 class _Scrim extends StatelessWidget {
   final Widget child;
   final VoidCallback onTap;
   final Color color;
-  const _Scrim({required this.child, required this.onTap, this.color = const Color(0x99000000)});
+  const _Scrim({
+    required this.child,
+    required this.onTap,
+    this.color = const Color(0x99000000),
+  });
 
   @override
   Widget build(BuildContext context) => Positioned.fill(
-        child: Material(
-          color: color,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: onTap,
-            child: SafeArea(child: Center(child: GestureDetector(onTap: () {}, child: child))),
+    child: Material(
+      color: color,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: SafeArea(
+          child: Center(
+            child: GestureDetector(onTap: () {}, child: child),
           ),
         ),
-      );
+      ),
+    ),
+  );
 }
 
 class _AchievementPopup extends StatelessWidget {
@@ -110,39 +145,78 @@ class _AchievementPopup extends StatelessWidget {
           border: Border.all(color: AppColors.gold, width: 2),
           boxShadow: glow(AppColors.goldGlow, 30),
         ),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0.5, end: 1),
-            duration: const Duration(milliseconds: 600),
-            curve: Curves.elasticOut,
-            builder: (_, v, child) => Transform.scale(scale: v, child: child),
-            child: const Text('🏆', style: TextStyle(fontSize: 56)),
-          ),
-          const SizedBox(height: 8),
-          Text('ACHIEVEMENT UNLOCKED', style: TextStyle(color: AppColors.gold, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 2)),
-          const SizedBox(height: 12),
-          Text(o.title, textAlign: TextAlign.center, style: TextStyle(color: AppColors.textPrimary, fontSize: 22, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 8),
-          Text(o.description, textAlign: TextAlign.center, style: TextStyle(color: AppColors.textSecondary, fontSize: 14)),
-          const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-            decoration: BoxDecoration(
-              color: AppColors.xpGreen.al(0.15),
-              borderRadius: BorderRadius.circular(30),
-              border: Border.all(color: AppColors.xpGreen.al(0.5)),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0.5, end: 1),
+              duration: const Duration(milliseconds: 600),
+              curve: Curves.elasticOut,
+              builder: (_, v, child) => Transform.scale(scale: v, child: child),
+              child: const Text('🏆', style: TextStyle(fontSize: 56)),
             ),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(Icons.star_rounded, color: AppColors.xpGreen, size: 16),
-              const SizedBox(width: 6),
-              Text('+${o.xpReward} XP', style: TextStyle(color: AppColors.xpGreen, fontSize: 16, fontWeight: FontWeight.w700)),
-            ]),
-          ),
-          const SizedBox(height: 16),
-          TonalButton('Bagikan ke teman', onPressed: () => shareAchievement('🏆', o.title, o.description)),
-          const SizedBox(height: 12),
-          Text('Ketuk di mana saja untuk menutup', style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
-        ]),
+            const SizedBox(height: 8),
+            Text(
+              'ACHIEVEMENT UNLOCKED',
+              style: TextStyle(
+                color: AppColors.gold,
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 2,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              o.title,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: AppColors.textPrimary,
+                fontSize: 22,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              o.description,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppColors.textSecondary, fontSize: 14),
+            ),
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+              decoration: BoxDecoration(
+                color: AppColors.xpGreen.al(0.15),
+                borderRadius: BorderRadius.circular(30),
+                border: Border.all(color: AppColors.xpGreen.al(0.5)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.star_rounded, color: AppColors.xpGreen, size: 16),
+                  const SizedBox(width: 6),
+                  Text(
+                    '+${o.xpReward} XP',
+                    style: TextStyle(
+                      color: AppColors.xpGreen,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            TonalButton(
+              'Bagikan ke teman',
+              onPressed: () => shareAchievement('🏆', o.title, o.description),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Ketuk di mana saja untuk menutup',
+              style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -156,8 +230,12 @@ class _RankUpCelebration extends StatefulWidget {
   State<_RankUpCelebration> createState() => _RankUpCelebrationState();
 }
 
-class _RankUpCelebrationState extends State<_RankUpCelebration> with TickerProviderStateMixin {
-  late final AnimationController _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 800))..repeat(reverse: true);
+class _RankUpCelebrationState extends State<_RankUpCelebration>
+    with TickerProviderStateMixin {
+  late final AnimationController _pulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 800),
+  )..repeat(reverse: true);
 
   @override
   void dispose() {
@@ -180,37 +258,57 @@ class _RankUpCelebrationState extends State<_RankUpCelebration> with TickerProvi
           border: Border.all(color: o.rankColor, width: 2.5),
           boxShadow: glow(o.rankColor.al(0.4), 40),
         ),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text('NAIK RANK!', style: TextStyle(color: AppColors.gold, fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: 4)),
-          const SizedBox(height: 16),
-          AnimatedBuilder(
-            animation: _pulse,
-            builder: (_, child) => Transform.scale(scale: 0.8 + 0.3 * _pulse.value, child: child),
-            child: Text(o.emoji, style: const TextStyle(fontSize: 80)),
-          ),
-          const SizedBox(height: 16),
-          TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0, end: 1),
-            duration: const Duration(milliseconds: 700),
-            curve: Curves.elasticOut,
-            builder: (_, v, child) => Transform.scale(scale: v, child: child),
-            child: Text(
-              o.newRank.toUpperCase(),
-              textAlign: TextAlign.center,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'NAIK RANK!',
               style: TextStyle(
-                color: o.rankColor,
-                fontSize: 36,
+                color: AppColors.gold,
+                fontSize: 14,
                 fontWeight: FontWeight.w700,
-                letterSpacing: 3,
-                shadows: [Shadow(color: o.rankColor.al(0.5), blurRadius: 10)],
+                letterSpacing: 4,
               ),
             ),
-          ),
-          const SizedBox(height: 8),
-          Text('Kamu mencapai rank ${o.newRank}!', style: TextStyle(color: AppColors.textSecondary, fontSize: 14)),
-          const SizedBox(height: 24),
-          Text('Ketuk untuk lanjut', style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
-        ]),
+            const SizedBox(height: 16),
+            AnimatedBuilder(
+              animation: _pulse,
+              builder: (_, child) => Transform.scale(
+                scale: 0.8 + 0.3 * _pulse.value,
+                child: child,
+              ),
+              child: Text(o.emoji, style: const TextStyle(fontSize: 80)),
+            ),
+            const SizedBox(height: 16),
+            TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: 1),
+              duration: const Duration(milliseconds: 700),
+              curve: Curves.elasticOut,
+              builder: (_, v, child) => Transform.scale(scale: v, child: child),
+              child: Text(
+                o.newRank.toUpperCase(),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: o.rankColor,
+                  fontSize: 36,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 3,
+                  shadows: [Shadow(color: o.rankColor.al(0.5), blurRadius: 10)],
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Kamu mencapai rank ${o.newRank}!',
+              style: TextStyle(color: AppColors.textSecondary, fontSize: 14),
+            ),
+            const SizedBox(height: 24),
+            Text(
+              'Ketuk untuk lanjut',
+              style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -232,53 +330,92 @@ class _RespectModal extends StatelessWidget {
         border: Border.all(color: AppColors.cardBorder),
         boxShadow: glow(AppColors.greenAccent.al(0.2), 30),
       ),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        SizedBox(
-          width: 110,
-          height: 110,
-          child: Stack(alignment: Alignment.center, children: [
-            Icon(Icons.monetization_on_rounded, color: AppColors.greenAccent, size: 90),
-            Positioned(top: 0, right: 0, child: Icon(Icons.arrow_upward_rounded, color: AppColors.greenAccent, size: 24)),
-            Positioned(bottom: 20, left: 0, child: Icon(Icons.arrow_upward_rounded, color: AppColors.greenAccent, size: 20)),
-          ]),
-        ),
-        const SizedBox(height: 24),
-        Text(
-          'RESPECT+',
-          style: TextStyle(
-            fontSize: 32,
-            fontWeight: FontWeight.w900,
-            color: AppColors.greenAccent,
-            letterSpacing: 2,
-            shadows: [Shadow(color: AppColors.greenAccent, blurRadius: 15)],
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            width: 110,
+            height: 110,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Icon(
+                  Icons.monetization_on_rounded,
+                  color: AppColors.greenAccent,
+                  size: 90,
+                ),
+                Positioned(
+                  top: 0,
+                  right: 0,
+                  child: Icon(
+                    Icons.arrow_upward_rounded,
+                    color: AppColors.greenAccent,
+                    size: 24,
+                  ),
+                ),
+                Positioned(
+                  bottom: 20,
+                  left: 0,
+                  child: Icon(
+                    Icons.arrow_upward_rounded,
+                    color: AppColors.greenAccent,
+                    size: 20,
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
-        const SizedBox(height: 16),
-        Text('Achievement terbuka! Kamu berhasil menahan belanja impulsif. Mantap!',
-            textAlign: TextAlign.center, style: TextStyle(fontSize: 15, color: AppColors.textSecondary, height: 1.45)),
-        const SizedBox(height: 32),
-        PrimaryButton(
-          'Continue',
-          onPressed: () {
-            Overlays.dismiss();
-            o.onContinue();
-          },
-          color: AppColors.greenAccent400,
-          contentColor: Colors.white,
-          radius: 16,
-          letterSpacing: 1,
-        ),
-        const SizedBox(height: 16),
-        InkWell(
-          onTap: Overlays.dismiss,
-          borderRadius: BorderRadius.circular(12),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-            decoration: BoxDecoration(border: Border.all(color: AppColors.cardBorder), borderRadius: BorderRadius.circular(12)),
-            child: Text('Tutup', style: TextStyle(fontSize: 14, color: AppColors.textMuted)),
+          const SizedBox(height: 24),
+          Text(
+            'RESPECT+',
+            style: TextStyle(
+              fontSize: 32,
+              fontWeight: FontWeight.w900,
+              color: AppColors.greenAccent,
+              letterSpacing: 2,
+              shadows: [Shadow(color: AppColors.greenAccent, blurRadius: 15)],
+            ),
           ),
-        ),
-      ]),
+          const SizedBox(height: 16),
+          Text(
+            'Achievement terbuka! Kamu berhasil menahan belanja impulsif. Mantap!',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 15,
+              color: AppColors.textSecondary,
+              height: 1.45,
+            ),
+          ),
+          const SizedBox(height: 32),
+          PrimaryButton(
+            'Continue',
+            onPressed: () {
+              Overlays.dismiss();
+              o.onContinue();
+            },
+            color: AppColors.greenAccent400,
+            contentColor: Colors.white,
+            radius: 16,
+            letterSpacing: 1,
+          ),
+          const SizedBox(height: 16),
+          InkWell(
+            onTap: Overlays.dismiss,
+            borderRadius: BorderRadius.circular(12),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+              decoration: BoxDecoration(
+                border: Border.all(color: AppColors.cardBorder),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                'Tutup',
+                style: TextStyle(fontSize: 14, color: AppColors.textMuted),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -305,8 +442,13 @@ class ConfettiBurst extends StatefulWidget {
   State<ConfettiBurst> createState() => _ConfettiBurstState();
 }
 
-class _ConfettiBurstState extends State<ConfettiBurst> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: Duration(milliseconds: widget.durationMs + 1200), value: 1);
+class _ConfettiBurstState extends State<ConfettiBurst>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: Duration(milliseconds: widget.durationMs + 1200),
+    value: 1,
+  );
   late List<(Offset, Color, double)> _seeds = _makeSeeds();
 
   List<(Offset, Color, double)> _makeSeeds() {
@@ -314,7 +456,11 @@ class _ConfettiBurstState extends State<ConfettiBurst> with SingleTickerProvider
     return List.generate(widget.particles, (i) {
       final angle = r.nextDouble() * 2 * math.pi;
       final speed = 15 + r.nextDouble() * 25;
-      return (Offset(math.cos(angle) * speed, math.sin(angle) * speed), widget.colors[i % widget.colors.length], r.nextDouble() * 360);
+      return (
+        Offset(math.cos(angle) * speed, math.sin(angle) * speed),
+        widget.colors[i % widget.colors.length],
+        r.nextDouble() * 360,
+      );
     });
   }
 
@@ -341,16 +487,21 @@ class _ConfettiBurstState extends State<ConfettiBurst> with SingleTickerProvider
 
   @override
   Widget build(BuildContext context) => IgnorePointer(
-        child: AnimatedBuilder(
-          animation: _c,
-          builder: (_, __) => _c.value >= 1
-              ? const SizedBox.shrink()
-              : CustomPaint(
-                  size: Size.infinite,
-                  painter: _ConfettiPainter(_seeds, _c.value, widget.gravity, widget.durationMs + 1200),
-                ),
-        ),
-      );
+    child: AnimatedBuilder(
+      animation: _c,
+      builder: (_, __) => _c.value >= 1
+          ? const SizedBox.shrink()
+          : CustomPaint(
+              size: Size.infinite,
+              painter: _ConfettiPainter(
+                _seeds,
+                _c.value,
+                widget.gravity,
+                widget.durationMs + 1200,
+              ),
+            ),
+    ),
+  );
 }
 
 class _ConfettiPainter extends CustomPainter {
@@ -371,11 +522,15 @@ class _ConfettiPainter extends CustomPainter {
       canvas.save();
       canvas.translate(x, y);
       canvas.rotate((rot + t * 6) * math.pi / 180);
-      canvas.drawRect(const Rect.fromLTWH(-6, -3, 12, 6), Paint()..color = c.al(alpha));
+      canvas.drawRect(
+        const Rect.fromLTWH(-6, -3, 12, 6),
+        Paint()..color = c.al(alpha),
+      );
       canvas.restore();
     }
   }
 
   @override
-  bool shouldRepaint(covariant _ConfettiPainter old) => old.progress != progress;
+  bool shouldRepaint(covariant _ConfettiPainter old) =>
+      old.progress != progress;
 }

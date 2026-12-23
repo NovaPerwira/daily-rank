@@ -59,9 +59,11 @@ class Dates {
     return '$y-$m-$d';
   }
 
-  static String format(DateTime t, String pattern) => DateFormat(pattern, 'en_US').format(t);
+  static String format(DateTime t, String pattern) =>
+      DateFormat(pattern, 'en_US').format(t);
 
-  static String id(DateTime t, String pattern) => DateFormat(pattern, localeId).format(t);
+  static String id(DateTime t, String pattern) =>
+      DateFormat(pattern, localeId).format(t);
 
   /// Parses "YYYY-MM-DD" or a full ISO timestamp, keeping the calendar date as written.
   static DateTime? parseDate(String? raw) {
@@ -70,7 +72,11 @@ class Dates {
     final head = s.length >= 10 ? s.substring(0, 10) : s;
     final m = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(head);
     if (m == null) return null;
-    return DateTime(int.parse(m.group(1)!), int.parse(m.group(2)!), int.parse(m.group(3)!));
+    return DateTime(
+      int.parse(m.group(1)!),
+      int.parse(m.group(2)!),
+      int.parse(m.group(3)!),
+    );
   }
 
   /// Parses an ISO-8601 timestamp (with or without offset) into local time.
@@ -82,14 +88,20 @@ class Dates {
     return parseDate(s);
   }
 
-  static bool sameDay(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;
+  static bool sameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
 
-  static DateTime addDays(DateTime d, int days) => DateTime(d.year, d.month, d.day + days);
+  static DateTime addDays(DateTime d, int days) =>
+      DateTime(d.year, d.month, d.day + days);
 
-  static int daysBetween(DateTime from, DateTime to) =>
-      DateTime.utc(to.year, to.month, to.day).difference(DateTime.utc(from.year, from.month, from.day)).inDays;
+  static int daysBetween(DateTime from, DateTime to) => DateTime.utc(
+    to.year,
+    to.month,
+    to.day,
+  ).difference(DateTime.utc(from.year, from.month, from.day)).inDays;
 
-  static int daysInMonth(int year, int month) => DateTime(year, month + 1, 0).day;
+  static int daysInMonth(int year, int month) =>
+      DateTime(year, month + 1, 0).day;
 
   /// Monday = 1 ... Sunday = 7, like java.time.DayOfWeek.
   static int weekday(DateTime d) => d.weekday;

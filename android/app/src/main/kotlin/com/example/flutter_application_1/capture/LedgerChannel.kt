@@ -55,6 +55,25 @@ class LedgerChannel(private val context: Context, messenger: BinaryMessenger) {
             null
         }
         "metrics" -> repository.metricsSnapshot()
+        // The app's own books: the most recent recorded payments, as plain fields (never notification text).
+        "captured" -> repository.transactions()
+            .filter { it.kind == TxKind.PAYMENT }
+            .takeLast((call.argument<Int>("limit") ?: 100).coerceIn(1, 500))
+            .map(::capturedOf)
+        // Undo of an automatic record: marks it deleted here so it is never brought into the books again.
+        "deleteCaptured" -> {
+            val id = call.argument<String>("id") ?: throw IllegalArgumentException()
+            val tx = repository.transaction(id)
+            tx == null || repository.delete(id, tx.revision) is EditResult.Done
+        }
+        "pendingReviewCount" -> repository.pendingReviews().size
+        // Notifications that need the user, as normalized fields (never notification text). The app moves them
+        // into its Inbox and then closes them here with "handOverReviews", so each is handed over once.
+        "pendingReviews" -> repository.pendingReviews().map(::reviewOf)
+        "handOverReviews" -> {
+            val ids = call.argument<List<Number>>("ids") ?: throw IllegalArgumentException()
+            ids.count { repository.resolveReview(it.toLong(), Resolution.Dismiss) !is ResolveResult.NotFound }
+        }
         else -> throw NotImplementedError()
     }
 
@@ -64,3 +83,30 @@ class LedgerChannel(private val context: Context, messenger: BinaryMessenger) {
         }
 
 }
+
+/** Normalized fields only: the amount in minor units, the direction and the merchant name. */
+private fun capturedOf(t: StoredTx): Map<String, Any?> = mapOf(
+    "id" to t.id,
+    "direction" to t.direction.name,
+    "amountMinor" to t.amountMinor,
+    "currency" to t.currency,
+    "merchant" to t.merchant,
+    "occurredAt" to t.occurredAt,
+    "occurredOn" to t.occurredOn,
+    "sourcePkg" to t.sourcePkg,
+    "revision" to t.revision,
+)
+
+/** A review item for the app's Inbox. [label] is the app's name as the user knows it. */
+private fun reviewOf(r: ReviewItem): Map<String, Any?> = mapOf(
+    "id" to r.id,
+    "reasons" to r.reasons,
+    "direction" to r.direction?.name,
+    "kind" to r.kind?.name,
+    "amountMinor" to r.amountMinor,
+    "currency" to r.currency,
+    "merchant" to r.merchant,
+    "occurredAt" to r.occurredAt,
+    "sourcePkg" to r.sourcePkg,
+    "label" to VerifiedSources.registry.lookup(r.sourcePkg)?.label,
+)

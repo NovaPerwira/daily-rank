@@ -37,6 +37,7 @@ class Routes {
   static const catchUp = '/catch-up';
   static const catchUpReview = '/catch-up/review';
   static const weeklySummary = '/weekly-summary';
+  static const streak = '/streak';
   static const journeySetup = '/journey-setup';
   static const addTransaction = '/add-transaction';
   static const scanReceipt = '/scan-receipt';
@@ -45,17 +46,59 @@ class Routes {
   static const cloudSync = '/cloud-sync';
   static const accounts = '/accounts';
 
+  // Tutup Hari: the daily close flow (full screen, no tab bar) and the Capaian tab.
+  static const capaian = '/capaian';
+  static const closeDay = '/close-day';
+  static const dayClosed = '/day-closed';
+  static const balanceCheck = '/balance-check';
+  static const reason = '/reason';
+  static const league = '/league';
+  static const friends = '/friends';
+  static const groups = '/groups';
+  static const howItWorks = '/how-it-works';
+  static const dailyChest = '/daily-chest';
+
   // RPG mode.
   static const arena = '/arena';
   static const tasksGame = '/tasks-game';
   static const character = '/character';
 
-  static const shell = {dashboard, cashflow, goals, stats, profile, accounts, addTransaction, scanReceipt, addIncome};
+  static const shell = {
+    dashboard,
+    cashflow,
+    goals,
+    stats,
+    profile,
+    accounts,
+    addTransaction,
+    scanReceipt,
+    addIncome,
+  };
 
   /// Pages that show the bottom bar. Form pages stay full screen so the save button is the only footer.
-  static const tabs = {dashboard, cashflow, goals, stats, profile, accounts};
+  static const tabs = {
+    dashboard,
+    cashflow,
+    goals,
+    stats,
+    capaian,
+    profile,
+    accounts,
+    inbox,
+  };
 
-  static const public = {splash, welcome, login, register, verifyEmail, recover, onboardingQuestions, onboardingResult};
+  static const public = {
+    splash,
+    welcome,
+    login,
+    register,
+    verifyEmail,
+    recover,
+    onboardingQuestions,
+    onboardingResult,
+    reason,
+    howItWorks,
+  };
 }
 
 /// Port of flow_guard.dart financeRedirect().
@@ -67,10 +110,17 @@ String? financeRedirect(
 }) {
   // '/login' included: Google and wallet sessions arrive asynchronously, so the
   // page cannot navigate after awaiting them.
-  if (authenticated && {Routes.register, Routes.verifyEmail, Routes.login}.contains(path)) return Routes.setup;
-  if (path == Routes.register && !assessmentComplete) return Routes.onboardingQuestions;
+  if (authenticated &&
+      {Routes.register, Routes.verifyEmail, Routes.login}.contains(path))
+    return Routes.setup;
+  if (path == Routes.register && !assessmentComplete)
+    return Routes.onboardingQuestions;
   if (!authenticated && !Routes.public.contains(path)) return Routes.welcome;
-  if (authenticated && setupRequired && path != Routes.setup && !Routes.public.contains(path)) return Routes.setup;
+  if (authenticated &&
+      setupRequired &&
+      path != Routes.setup &&
+      !Routes.public.contains(path))
+    return Routes.setup;
   return null;
 }
 
@@ -106,28 +156,51 @@ class PendingRoute {
 }
 
 /// Global app navigator and snackbar host.
-final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
-final GlobalKey<ScaffoldMessengerState> scaffoldMessengerKey = GlobalKey<ScaffoldMessengerState>();
+final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>(
+  debugLabel: 'root',
+);
+final GlobalKey<ScaffoldMessengerState> scaffoldMessengerKey =
+    GlobalKey<ScaffoldMessengerState>();
 
 /// Global snackbar queue (ScaffoldMessenger equivalent).
 class Snack {
   Snack._();
 
-  static void show(String text, {String? actionLabel, bool isError = false, VoidCallback? onAction}) {
+  static void show(
+    String text, {
+    String? actionLabel,
+    bool isError = false,
+    VoidCallback? onAction,
+  }) {
     final m = scaffoldMessengerKey.currentState;
     if (m == null) return;
     m.hideCurrentSnackBar();
-    m.showSnackBar(SnackBar(
-      content: Text(text, style: TextStyle(color: isError ? Colors.white : AppColors.textPrimary)),
-      backgroundColor: isError ? AppColors.danger : AppColors.surface,
-      behavior: SnackBarBehavior.floating,
-      showCloseIcon: isError,
-      closeIconColor: isError ? Colors.white : AppColors.textSecondary,
-      duration: (actionLabel != null || isError) ? const Duration(seconds: 6) : const Duration(seconds: 3),
-      action: actionLabel == null
-          ? null
-          : SnackBarAction(label: actionLabel, textColor: isError ? Colors.white : AppColors.primary, onPressed: onAction ?? () {}),
-    ));
+    m.showSnackBar(
+      SnackBar(
+        content: Text(
+          text,
+          style: TextStyle(
+            color: isError ? Colors.white : AppColors.textPrimary,
+          ),
+        ),
+        backgroundColor: isError ? AppColors.danger : AppColors.surface,
+        behavior: SnackBarBehavior.floating,
+        // A snackbar with an action stays until dismissed unless told otherwise; ours (for example Urungkan) must go away.
+        persist: false,
+        showCloseIcon: isError,
+        closeIconColor: isError ? Colors.white : AppColors.textSecondary,
+        duration: (actionLabel != null || isError)
+            ? const Duration(seconds: 6)
+            : const Duration(seconds: 3),
+        action: actionLabel == null
+            ? null
+            : SnackBarAction(
+                label: actionLabel,
+                textColor: isError ? Colors.white : AppColors.primary,
+                onPressed: onAction ?? () {},
+              ),
+      ),
+    );
   }
 }
 
@@ -149,6 +222,10 @@ class AppNav {
     if (currentPath == route) return;
     router?.push(route);
   }
+
+  /// Replaces the current page (for example Tutup Hari by its celebration page), optionally handing it [extra].
+  static void replace(String route, {Object? extra}) =>
+      router?.pushReplacement(route, extra: extra);
 
   /// Bottom-bar tab switch: tabs replace each other on top of the home tab.
   static void openTab(String route) {

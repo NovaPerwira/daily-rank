@@ -29,15 +29,28 @@ class Pulse {
   });
 
   /// Records are likely incomplete: balances and insights may be off.
-  bool get possiblyIncomplete => inboxPending > 0 || unrecordedDays.length >= 2 || source == BalanceSource.ledgerOnly;
+  bool get possiblyIncomplete =>
+      inboxPending > 0 ||
+      unrecordedDays.length >= 2 ||
+      source == BalanceSource.ledgerOnly;
 
-  int get daysAway => lastRecord == null ? 1 << 30 : Dates.daysBetween(lastRecord!, Dates.today());
+  int get daysAway => lastRecord == null
+      ? 1 << 30
+      : Dates.daysBetween(lastRecord!, Dates.today());
 }
 
 double _spent(List<TransactionModel> txs, DateTime from, DateTime to) {
-  final inRange = txs.where((t) => !t.date.isBefore(from) && !t.date.isAfter(to) && !t.isTransfer).toList();
-  final expense = inRange.where((t) => t.type == 'expense').fold(0.0, (a, t) => a + t.amount);
-  final refunds = inRange.where((t) => t.isRefund).fold(0.0, (a, t) => a + t.amount);
+  final inRange = txs
+      .where(
+        (t) => !t.date.isBefore(from) && !t.date.isAfter(to) && !t.isTransfer,
+      )
+      .toList();
+  final expense = inRange
+      .where((t) => t.type == 'expense')
+      .fold(0.0, (a, t) => a + t.amount);
+  final refunds = inRange
+      .where((t) => t.isRefund)
+      .fold(0.0, (a, t) => a + t.amount);
   return math.max(0.0, expense - refunds);
 }
 
@@ -62,12 +75,23 @@ Pulse pulse(
     available = assets.fold(0.0, (a, p) => a + pocketBalance(p));
     source = BalanceSource.accounts;
   } else {
-    available = txs.where((x) => !x.isTransfer).fold(0.0, (a, x) => a + (x.type == 'income' ? x.amount : (x.type == 'expense' ? -x.amount : 0.0)));
+    available = txs
+        .where((x) => !x.isTransfer)
+        .fold(
+          0.0,
+          (a, x) =>
+              a +
+              (x.type == 'income'
+                  ? x.amount
+                  : (x.type == 'expense' ? -x.amount : 0.0)),
+        );
     source = BalanceSource.ledgerOnly;
   }
   final recorded = txs.map((e) => e.date).toSet();
   // Yesterday backwards: today is still in progress.
-  final unrecorded = [for (var i = 1; i <= window; i++) Dates.addDays(t, -i)].where((d) => !recorded.contains(d) && !reviewedDays.contains(d)).toList();
+  final unrecorded = [
+    for (var i = 1; i <= window; i++) Dates.addDays(t, -i),
+  ].where((d) => !recorded.contains(d) && !reviewedDays.contains(d)).toList();
   DateTime? last;
   for (final x in txs) {
     if (last == null || x.date.isAfter(last)) last = x.date;
@@ -84,8 +108,12 @@ Pulse pulse(
 }
 
 /// When to offer Catch-up Mode: a real gap or a backlog — never as a penalty.
-bool needsCatchUp(Pulse p) => p.inboxPending >= 5 || p.unrecordedDays.length >= 3 || (p.lastRecord != null && p.daysAway >= 3);
+bool needsCatchUp(Pulse p) =>
+    p.inboxPending >= 5 ||
+    p.unrecordedDays.length >= 3 ||
+    (p.lastRecord != null && p.daysAway >= 3);
 
 /// Breaks a backlog into small steps of [step] items.
 int catchUpSteps(int inboxPending, int unrecordedDays, {int step = 10}) =>
-    (inboxPending > 0 ? (inboxPending + step - 1) ~/ step : 0) + (unrecordedDays > 0 ? 1 : 0);
+    (inboxPending > 0 ? (inboxPending + step - 1) ~/ step : 0) +
+    (unrecordedDays > 0 ? 1 : 0);

@@ -18,10 +18,13 @@ class CustomCategoryService {
   static const _incomeKey = 'custom_categories_income_v1';
   static const _expenseKey = 'custom_categories_expense_v1';
 
-  static String _keyFor(CategoryTxType t) => t == CategoryTxType.income ? _incomeKey : _expenseKey;
+  static String _keyFor(CategoryTxType t) =>
+      t == CategoryTxType.income ? _incomeKey : _expenseKey;
 
   static List<CustomCategory> _defaultsFor(CategoryTxType t) =>
-      t == CategoryTxType.income ? CustomCategory.defaultIncome : CustomCategory.defaultExpense;
+      t == CategoryTxType.income
+      ? CustomCategory.defaultIncome
+      : CustomCategory.defaultExpense;
 
   /// Defaults first, then custom categories.
   static List<CustomCategory> getCategories(CategoryTxType type) {
@@ -35,7 +38,9 @@ class CustomCategoryService {
 
   static List<CustomCategory> getCustomCategories(CategoryTxType type) {
     try {
-      return (Prefs.getStringList(_keyFor(type)) ?? const []).map(CustomCategory.fromJsonString).toList();
+      return (Prefs.getStringList(_keyFor(type)) ?? const [])
+          .map(CustomCategory.fromJsonString)
+          .toList();
     } catch (e) {
       debugPrint('CustomCategoryService getCustomCategories error: $e');
       return [];
@@ -43,7 +48,9 @@ class CustomCategoryService {
   }
 
   static void addCategory(String name, String emoji, CategoryTxType txType) {
-    _upsertCustom(CustomCategory(id: newId(), name: name, emoji: emoji, txType: txType));
+    _upsertCustom(
+      CustomCategory(id: newId(), name: name, emoji: emoji, txType: txType),
+    );
   }
 
   static void updateCategory(CustomCategory category) {
@@ -52,8 +59,13 @@ class CustomCategoryService {
   }
 
   static void deleteCategory(String id, CategoryTxType type) {
-    final list = getCustomCategories(type).where((c) => c.id != id && !c.isDefault).toList();
-    Prefs.setStringList(_keyFor(type), list.map((c) => c.toJsonString()).toList());
+    final list = getCustomCategories(
+      type,
+    ).where((c) => c.id != id && !c.isDefault).toList();
+    Prefs.setStringList(
+      _keyFor(type),
+      list.map((c) => c.toJsonString()).toList(),
+    );
   }
 
   static void _upsertCustom(CustomCategory category) {
@@ -64,7 +76,10 @@ class CustomCategoryService {
     } else {
       list.add(category);
     }
-    Prefs.setStringList(_keyFor(category.txType), list.map((c) => c.toJsonString()).toList());
+    Prefs.setStringList(
+      _keyFor(category.txType),
+      list.map((c) => c.toJsonString()).toList(),
+    );
   }
 }
 
@@ -109,8 +124,23 @@ class WalletPocketService {
     }
   }
 
-  static List<WalletPocket> addPocket(String name, String emoji, Color color, double initialBalance, [AccountType type = AccountType.cash]) =>
-      upsertPocket(WalletPocket(id: newId(), name: name, emoji: emoji, color: color, initialBalance: initialBalance, createdAt: DateTime.now(), type: type));
+  static List<WalletPocket> addPocket(
+    String name,
+    String emoji,
+    Color color,
+    double initialBalance, [
+    AccountType type = AccountType.cash,
+  ]) => upsertPocket(
+    WalletPocket(
+      id: newId(),
+      name: name,
+      emoji: emoji,
+      color: color,
+      initialBalance: initialBalance,
+      createdAt: DateTime.now(),
+      type: type,
+    ),
+  );
 
   /// The default 'cash' pocket cannot be deleted.
   static List<WalletPocket> deletePocket(String id) {
@@ -142,7 +172,10 @@ class WalletBalanceService {
       if (raw == null) return {};
       final j = jsonDecode(raw);
       if (j is! Map) return {};
-      return {for (final e in j.entries) e.key.toString(): asDoubleOrNull(e.value) ?? 0.0};
+      return {
+        for (final e in j.entries)
+          e.key.toString(): asDoubleOrNull(e.value) ?? 0.0,
+      };
     } catch (_) {
       return {};
     }

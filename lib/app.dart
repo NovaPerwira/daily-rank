@@ -1,3 +1,4 @@
+import 'feature/autocapture/capture_ingest.dart';
 import 'dart:ui' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -27,10 +28,22 @@ class _LifeRankAppState extends State<LifeRankApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // The Android listener records notifications even while the app is closed; bring them into the books now.
+    CaptureIngest.instance.startWatching();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      CaptureIngest.instance.startWatching();
+    } else {
+      CaptureIngest.instance.stopWatching();
+    }
   }
 
   @override
   void dispose() {
+    CaptureIngest.instance.stopWatching();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -40,58 +53,77 @@ class _LifeRankAppState extends State<LifeRankApp> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: Listenable.merge([ThemeStore.instance, DarkHeaderState.active]),
-        builder: (context, _) {
-          final platform = WidgetsBinding.instance.platformDispatcher.platformBrightness;
-          final dark = ThemeStore.instance.isDark(platform);
-          final theme = buildAppTheme(dark);
-          // Status bar icons stay light on screens drawing the dark hero header under it.
-          final statusDark = dark || DarkHeaderState.active.value > 0;
-          SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle(
-            statusBarColor: Colors.transparent,
-            systemNavigationBarColor: Colors.transparent,
-            statusBarIconBrightness: statusDark ? Brightness.light : Brightness.dark,
-            statusBarBrightness: statusDark ? Brightness.dark : Brightness.light,
-            systemNavigationBarIconBrightness: dark ? Brightness.light : Brightness.dark,
-          ));
-          // Re-created when the brightness flips so every cached colour is rebuilt.
-          return KeyedSubtree(
-            key: ValueKey(dark),
-            child: MaterialApp.router(
-              scrollBehavior: const _IosScroll(),
-              title: 'kavushion',
-              debugShowCheckedModeBanner: false,
-              theme: theme,
-              routerConfig: _router,
-              scaffoldMessengerKey: scaffoldMessengerKey,
-              locale: const Locale('id', 'ID'),
-              supportedLocales: const [Locale('id', 'ID'), Locale('en', 'US')],
-              localizationsDelegates: const [
-                GlobalMaterialLocalizations.delegate,
-                GlobalWidgetsLocalizations.delegate,
-                GlobalCupertinoLocalizations.delegate,
-              ],
-              builder: (context, child) => RankUpWatcher(child: RouteGuard(
-                child: Stack(children: [
+    listenable: Listenable.merge([ThemeStore.instance, DarkHeaderState.active]),
+    builder: (context, _) {
+      final platform =
+          WidgetsBinding.instance.platformDispatcher.platformBrightness;
+      final dark = ThemeStore.instance.isDark(platform);
+      final theme = buildAppTheme(dark);
+      // Status bar icons stay light on screens drawing the dark hero header under it.
+      final statusDark = dark || DarkHeaderState.active.value > 0;
+      SystemChrome.setSystemUIOverlayStyle(
+        SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          systemNavigationBarColor: Colors.transparent,
+          statusBarIconBrightness: statusDark
+              ? Brightness.light
+              : Brightness.dark,
+          statusBarBrightness: statusDark ? Brightness.dark : Brightness.light,
+          systemNavigationBarIconBrightness: dark
+              ? Brightness.light
+              : Brightness.dark,
+        ),
+      );
+      // Re-created when the brightness flips so every cached colour is rebuilt.
+      return KeyedSubtree(
+        key: ValueKey(dark),
+        child: MaterialApp.router(
+          scrollBehavior: const _IosScroll(),
+          title: 'kavushion',
+          debugShowCheckedModeBanner: false,
+          theme: theme,
+          routerConfig: _router,
+          scaffoldMessengerKey: scaffoldMessengerKey,
+          locale: const Locale('id', 'ID'),
+          supportedLocales: const [Locale('id', 'ID'), Locale('en', 'US')],
+          localizationsDelegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          builder: (context, child) => RankUpWatcher(
+            child: RouteGuard(
+              child: Stack(
+                children: [
                   Positioned.fill(
                     child: GestureDetector(
                       // Tapping outside a text field closes the keyboard.
                       behavior: HitTestBehavior.translucent,
-                      onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+                      onTap: () =>
+                          FocusManager.instance.primaryFocus?.unfocus(),
                       child: child ?? const SizedBox.shrink(),
                     ),
                   ),
                   const OverlayHost(),
                   const TutorialOverlay(),
-                ]),
-              )),
+                ],
+              ),
             ),
-          );
-        },
+          ),
+        ),
       );
+    },
+  );
 }
 
-const _setupExempt = {Routes.setup, Routes.recover, Routes.splash, Routes.onboardingQuestions, Routes.onboardingResult};
+const _setupExempt = {
+  Routes.setup,
+  Routes.recover,
+  Routes.splash,
+  Routes.onboardingQuestions,
+  Routes.onboardingResult,
+  Routes.reason,
+};
 
 /// Port of the go_router redirect callback, plus the reminder-notification route handoff.
 class RouteGuard extends StatefulWidget {
@@ -144,7 +176,8 @@ class _RouteGuardState extends State<RouteGuard> {
     final path = AppNav.currentPath;
     if (path == null) return;
     final auth = AuthStore.current;
-    if (auth.status == AuthStatus.initial || auth.status == AuthStatus.loading) return;
+    if (auth.status == AuthStatus.initial || auth.status == AuthStatus.loading)
+      return;
     if (auth.recoveryPending && path != Routes.recover) {
       AppNav.go(Routes.recover);
       return;
@@ -182,7 +215,9 @@ class _RouteGuardState extends State<RouteGuard> {
 
     // Reminder notification → open the composer once the user is inside the app.
     final pending = PendingRoute.route.value;
-    if (pending != null && auth.isAuthenticated && Routes.shell.contains(path)) {
+    if (pending != null &&
+        auth.isAuthenticated &&
+        Routes.shell.contains(path)) {
       PendingRoute.route.value = null;
       if (path != pending) AppNav.push(pending);
     }
@@ -192,14 +227,23 @@ class _RouteGuardState extends State<RouteGuard> {
   Widget build(BuildContext context) => widget.child;
 }
 
-
 /// iOS feel everywhere: bouncing scroll, and drag-to-scroll with mouse/trackpad on web and desktop.
 class _IosScroll extends MaterialScrollBehavior {
   const _IosScroll();
   @override
-  ScrollPhysics getScrollPhysics(BuildContext context) => const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics());
+  ScrollPhysics getScrollPhysics(BuildContext context) =>
+      const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics());
   @override
-  Set<PointerDeviceKind> get dragDevices => {PointerDeviceKind.touch, PointerDeviceKind.mouse, PointerDeviceKind.trackpad, PointerDeviceKind.stylus};
+  Set<PointerDeviceKind> get dragDevices => {
+    PointerDeviceKind.touch,
+    PointerDeviceKind.mouse,
+    PointerDeviceKind.trackpad,
+    PointerDeviceKind.stylus,
+  };
   @override
-  Widget buildOverscrollIndicator(BuildContext context, Widget child, ScrollableDetails details) => child;
+  Widget buildOverscrollIndicator(
+    BuildContext context,
+    Widget child,
+    ScrollableDetails details,
+  ) => child;
 }

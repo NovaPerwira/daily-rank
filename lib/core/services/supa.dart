@@ -15,7 +15,8 @@ class Supa {
   static String get anonKey => Env.supabaseAnonKey;
 
   static bool _ready = false;
-  static bool get isConfigured => !url.contains('YOUR_PROJECT_ID') && !anonKey.contains('YOUR_ANON_KEY');
+  static bool get isConfigured =>
+      !url.contains('YOUR_PROJECT_ID') && !anonKey.contains('YOUR_ANON_KEY');
 
   static Future<void> init() async {
     if (_ready) return;

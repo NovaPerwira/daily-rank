@@ -65,7 +65,8 @@ void main() {
         await _pump(tester, api);
         expect(find.text('Aset'), findsOneWidget);
         expect(find.text('Utang'), findsOneWidget);
-        expect(find.text('Rp 1.500.000,50'), findsOneWidget);
+        // The total card and the row both show the only asset's balance.
+        expect(find.text('Rp 1.500.000,50'), findsNWidgets(2));
         expect(find.text('Utang Rp 250.000'), findsOneWidget);
         expect(find.text('Saldo awal belum diisi'), findsOneWidget);
         expect(find.text('Kartu kredit / PayLater'), findsOneWidget);
